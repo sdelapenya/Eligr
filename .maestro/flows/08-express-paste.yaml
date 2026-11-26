@@ -8,20 +8,30 @@ appId: com.sdelapenya.eligr
     id: "assistant-paste-button"
 - extendedWaitUntil:
     visible:
-      id: "intake-paste-card"
+      id: "intake-start-card"
     timeout: 45000
 - tapOn:
-    id: "intake-paste-example"
-- extendedWaitUntil:
-    notVisible:
-      id: "intake-paste-example"
-    timeout: 15000
+    id: "intake-paste-mode"
+- tapOn:
+    id: "intake-paste-text"
+- inputText: "Habitacion luminosa en Chamberi\nChamberi, Madrid\nGastos incluidos"
+- hideKeyboard
 - tapOn:
     id: "intake-paste-analyze"
 - extendedWaitUntil:
     visible:
       id: "intake-confirm-card"
     timeout: 45000
+- scrollUntilVisible:
+    element:
+      id: "intake-confirm-price"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: "intake-confirm-price"
+- eraseText: 10
+- inputText: "750"
+- hideKeyboard
 - runFlow:
     file: ../subflows/scroll-to-intake-save.yaml
 - tapOn:

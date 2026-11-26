@@ -2,31 +2,27 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { FreeLimitCard } from "@/components/FreeLimitCard";
 import { RentalPhotoPicker } from "@/components/RentalPhotoPicker";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { getActiveOptions } from "@/domain/filters";
 import { buildQuickAddRental } from "@/domain/quick-add";
-import { FREE_TIER_LIMITS, useEligrStore } from "@/store/useEligrStore";
+import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
+import { goBackOrOptions } from "@/utils/navigation";
 import { showAlert } from "@/utils/alert";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Input } from "@/ui/Input";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
-import { ColorPalette, radius, spacing } from "@/ui/theme";
-import { useThemeColors } from "@/ui/theme-context";
+import { spacing } from "@/ui/theme";
 
 export default function QuickAddRentalScreen() {
-  const { colors } = useThemeColors();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(createStyles, []);
   const addRentalOption = useEligrStore((state) => state.addRentalOption);
   const rentalOptions = useEligrStore((state) => state.rentalOptions);
   const maxBudget = useEligrStore((state) => state.search.maxBudget);
-  const isPremium = useEligrStore((state) => state.search.isPremium);
   const activeCount = getActiveOptions(rentalOptions).length;
-  const blocked = !isPremium && activeCount >= FREE_TIER_LIMITS.rentalOptions;
   const firstSession = activeCount === 0;
   const needsSecond = activeCount === 1;
 
@@ -63,15 +59,12 @@ export default function QuickAddRentalScreen() {
       }),
     );
     if (!added) {
-      showAlert(
-        "Límite alcanzado",
-        `El plan free permite ${FREE_TIER_LIMITS.rentalOptions} opciones activas. Descarta alguna o activa premium.`,
-      );
+      showAlert("No se pudo guardar", "Inténtalo de nuevo.");
       return;
     }
     if (countBefore === 0) {
       showToast("Primera opción guardada. Añade otra para ver el ranking.");
-      router.back();
+      goBackOrOptions();
       return;
     }
     if (countBefore === 1) {
@@ -80,7 +73,7 @@ export default function QuickAddRentalScreen() {
       return;
     }
     showToast("Opción guardada");
-    router.back();
+    goBackOrOptions();
   };
 
   return (
@@ -103,16 +96,9 @@ export default function QuickAddRentalScreen() {
                 : "Título, precio, zona y foto opcional. El trayecto se estima (~75 min) hasta que lo edites."
           }
         />
-        {!isPremium ? (
-          <View style={styles.planPill}>
-            <Text variant="caption">
-              {activeCount}/{FREE_TIER_LIMITS.rentalOptions}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
-      <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={() => router.back()} testID="quick-add-back" />
+      <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={goBackOrOptions} testID="quick-add-back" />
 
       {firstSession ? (
         <Card variant="accent" style={styles.nudge} testID="quick-add-first-nudge">
@@ -142,10 +128,7 @@ export default function QuickAddRentalScreen() {
         </Card>
       ) : null}
 
-      {blocked ? (
-        <FreeLimitCard activeCount={activeCount} />
-      ) : (
-        <Card style={styles.form} testID="quick-add-form-card">
+      <Card style={styles.form} testID="quick-add-form-card">
           <RentalPhotoPicker value={photoUri} onChange={setPhotoUri} />
           <Input label="Título" value={title} onChangeText={setTitle} placeholder="Ej. Habitación en Chamberí" testID="quick-add-title" />
           <Input
@@ -166,28 +149,18 @@ export default function QuickAddRentalScreen() {
             onPress={() => router.replace("/rental/new")}
             testID="quick-add-full-paste"
           />
-        </Card>
-      )}
+      </Card>
     </Screen>
   );
 }
 
-function createStyles(colors: ColorPalette) {
+function createStyles() {
   return StyleSheet.create({
     topBar: {
       alignItems: "flex-start",
       flexDirection: "row",
       gap: spacing.md,
       justifyContent: "space-between",
-    },
-    planPill: {
-      backgroundColor: colors.surface,
-      borderColor: colors.border,
-      borderRadius: radius.pill,
-      borderWidth: StyleSheet.hairlineWidth,
-      marginTop: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
     },
     nudge: {
       gap: spacing.sm,

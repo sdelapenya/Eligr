@@ -16,6 +16,8 @@
     "expo-env.d.ts"
   ],
   "exclude": [
-    "parked/**"
+    "parked/**",
+    "node_modules.eligr-repair-*/**",
+    ".expo-export-test-current/**"
   ]
 }

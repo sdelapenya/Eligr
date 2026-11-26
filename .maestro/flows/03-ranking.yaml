@@ -3,7 +3,7 @@ appId: com.sdelapenya.eligr
 - runFlow:
     file: ../subflows/boot.yaml
 - tapOn:
-    id: "tab-ranking"
+    id: "tab-compare"
 - extendedWaitUntil:
     visible:
       id: "ranking-screen"

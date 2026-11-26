@@ -393,7 +393,10 @@ function Invoke-MetroWarmup {
   $warmupUrl = "http://127.0.0.1:$Port/node_modules/expo-router/entry.bundle?platform=android&dev=true&minify=false"
   Write-Host "Precalentando bundle Android..." -ForegroundColor DarkGray
   try {
-    Invoke-WebRequest -Uri $warmupUrl -Method GET -UseBasicParsing -TimeoutSec 300 | Out-Null
+    # En Windows/Expo 54 esta petición puede quedarse abierta sin activar Metro.
+    # El arranque real de la app que sigue a este paso sí solicita el bundle y
+    # dispone de su propio timeout amplio, así que no bloqueamos la suite 5 min.
+    Invoke-WebRequest -Uri $warmupUrl -Method GET -UseBasicParsing -TimeoutSec 30 | Out-Null
     Write-Host "OK bundle precalentado." -ForegroundColor Green
   } catch {
     Write-Host "AVISO: warmup bundle: $($_.Exception.Message)" -ForegroundColor Yellow

@@ -19,10 +19,11 @@ import { getScoreContext } from "@/domain/score-context";
 import { getMonthlyTotal, getMoveInCost, DEFAULT_COMMUTE_MINUTES, usesEstimatedCommute } from "@/domain/rental-costs";
 import { scoreRental } from "@/domain/scoring";
 import { RentalStatus } from "@/domain/types";
-import { FREE_TIER_LIMITS, useEligrStore } from "@/store/useEligrStore";
+import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
 import { showAlert, showDestructiveConfirm } from "@/utils/alert";
 import { shareContent } from "@/utils/share-content";
+import { goBackOrOptions } from "@/utils/navigation";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -51,7 +52,7 @@ export default function RentalDetailScreen() {
         <Card>
           <Text variant="subtitle">Opción no encontrada</Text>
           <Text>Puede que se haya eliminado o que el enlace esté desactualizado.</Text>
-          <Button label="Volver" icon="arrow-back-outline" onPress={() => router.back()} testID="rental-detail-back" />
+          <Button label="Volver a opciones" icon="arrow-back-outline" onPress={goBackOrOptions} testID="rental-detail-back" />
         </Card>
       </Screen>
     );
@@ -76,22 +77,18 @@ export default function RentalDetailScreen() {
   const visitProgress = getVisitChecklistProgress(option.visitChecklist);
   const needsVisitNudge =
     !option.visitImpression?.trim() && visitProgress.reviewed === 0 && option.status !== "discarded";
-  const showRankingNudge = activeCount >= 2 && !chosenOptionId && !isChosen;
 
   const remove = () => {
     showDestructiveConfirm("Eliminar opción", "Se quitará de esta comparación local.", () => {
       deleteRentalOption(option.id);
-      router.back();
+      goBackOrOptions();
     });
   };
 
   const handleStatusChange = (status: RentalStatus) => {
     const ok = setStatus(option.id, status);
     if (!ok) {
-      showAlert(
-        "Límite alcanzado",
-        `El plan free permite ${FREE_TIER_LIMITS.rentalOptions} opciones activas. Descarta alguna o activa premium.`,
-      );
+      showAlert("No se pudo actualizar", "No se ha podido cambiar el estado de la opción. Inténtalo de nuevo.");
     }
   };
 
@@ -105,11 +102,59 @@ export default function RentalDetailScreen() {
       showAlert("No disponible", "No puedes elegir una opción descartada. Reactívala primero.");
       return;
     }
-    showAlert(
-      "Límite alcanzado",
-      `El plan free permite ${FREE_TIER_LIMITS.rentalOptions} opciones activas. Descarta alguna o activa premium.`,
-    );
+    showAlert("No se pudo marcar la elección", "Inténtalo de nuevo.");
   };
+
+  // El detalle antes podía encadenar varias tarjetas de recomendación (visita,
+  // trayecto, ranking y decisión). Una sola acción priorizada deja claro qué
+  // aporta más confianza ahora y evita pedir al usuario que decida demasiado
+  // pronto.
+  const nextStep = needsVisitNudge
+    ? {
+        title: "Registra lo que has visto",
+        body: "Una impresión rápida y el checklist harán que la comparación sea más fiable.",
+        label: "Registrar visita",
+        icon: "footsteps-outline" as const,
+        onPress: () => router.push(`/visit/${option.id}` as Href),
+        testID: "rental-detail-next-step-visit",
+      }
+    : estimatedCommute
+      ? {
+          title: "Confirma el trayecto",
+          body: `Ahora usamos una estimación de ~${DEFAULT_COMMUTE_MINUTES} min. Añade el tiempo real para comparar mejor.`,
+          label: "Editar trayecto",
+          icon: "create-outline" as const,
+          onPress: () => router.push(`/rental/${option.id}/edit`),
+          testID: "rental-detail-next-step-commute",
+        }
+      : !isChosen && activeOthers.length > 0
+        ? {
+            title: "Compárala antes de decidir",
+            body: "Verás las diferencias que importan según tus prioridades actuales.",
+            label: "Comparar con otra",
+            icon: "git-compare-outline" as const,
+            onPress: () => router.push({ pathname: "/compare", params: { a: option.id, b: activeOthers[0].id } }),
+            testID: "rental-detail-ranking-nudge",
+          }
+        : !isChosen && option.status === "favorite"
+          ? {
+              title: "¿Es tu elección final?",
+              body: "Márcala cuando estés decidido para preparar un resumen con tus notas y comparaciones.",
+              label: "Esta es mi elección",
+              icon: "heart-outline" as const,
+              onPress: markAsChoice,
+              testID: "rental-detail-next-step-choice",
+            }
+          : isChosen
+            ? {
+                title: "Comparte tu decisión",
+                body: "Prepara un resumen con pros, contras y notas de visita.",
+                label: "Resumen de decisión",
+                icon: "document-text-outline" as const,
+                onPress: () => router.push("/decision" as Href),
+                testID: "rental-detail-next-step-decision",
+              }
+            : null;
 
   return (
     <Screen testID="rental-detail-screen">
@@ -122,7 +167,7 @@ export default function RentalDetailScreen() {
         label="Volver"
         variant="ghost"
         icon="arrow-back-outline"
-        onPress={() => router.back()}
+        onPress={goBackOrOptions}
         testID="rental-detail-back"
       />
 
@@ -130,86 +175,14 @@ export default function RentalDetailScreen() {
         <Image source={{ uri: option.photoUri }} style={styles.photoHero} resizeMode="cover" accessibilityLabel={`Foto de ${option.title}`} />
       ) : null}
 
-      {isChosen ? (
-        <ChosenOptionCard option={option} />
-      ) : (
-        <Card variant="accent" testID="rental-detail-choice-nudge">
-          <Text variant="subtitle">¿Es tu elección final?</Text>
-          <Text>
-            Marca este alquiler cuando hayas decidido. Se guardará como favorito y podrás compartir un resumen con pros,
-            contras y notas de visita.
-          </Text>
-          <Button label="Esta es mi elección" icon="heart-outline" onPress={markAsChoice} testID="mark-choice-button" />
-        </Card>
-      )}
+      {isChosen ? <ChosenOptionCard option={option} /> : null}
 
-      {estimatedCommute ? (
-        <Card variant="accent" style={styles.nudge} testID="rental-detail-commute-nudge">
-          <Text variant="subtitle">Trayecto estimado en el scoring</Text>
-          <Text>
-            Indica los minutos reales hasta tu destino. Sin ellos, Eligr asume ~{DEFAULT_COMMUTE_MINUTES} min y la
-            puntuación es menos fiable.
-          </Text>
-          <Button
-            label="Editar trayecto"
-            variant="secondary"
-            icon="create-outline"
-            onPress={() => router.push(`/rental/${option.id}/edit`)}
-            testID="rental-detail-edit-commute"
-          />
-        </Card>
-      ) : null}
-
-      {needsVisitNudge ? (
-        <Card variant="accent" style={styles.nudge} testID="rental-detail-visit-nudge">
-          <Text variant="subtitle">¿Ya la visitaste?</Text>
-          <Text>Registra impresión y checklist en el asistente. El resumen de decisión quedará más completo.</Text>
-          <Button
-            label="Asistente de visita"
-            variant="secondary"
-            icon="footsteps-outline"
-            onPress={() => router.push(`/visit/${option.id}` as Href)}
-            testID="rental-detail-visit-link"
-          />
-        </Card>
-      ) : null}
-
-      {showRankingNudge ? (
-        <Card variant="muted" style={styles.nudge} testID="rental-detail-ranking-nudge">
-          <Text variant="subtitle">¿Cuál te encaja más?</Text>
-          <Text>Compara con otra opción o revisa el ranking antes de marcar tu elección final.</Text>
-          <View style={styles.nudgeActions}>
-            {activeOthers.length > 0 ? (
-              <Button
-                label="Comparar con otra"
-                variant="secondary"
-                icon="git-compare-outline"
-                onPress={() =>
-                  router.push({ pathname: "/compare", params: { a: option.id, b: activeOthers[0].id } })
-                }
-                testID="rental-detail-compare-nudge"
-              />
-            ) : null}
-            <Button
-              label="Ver ranking"
-              icon="podium-outline"
-              onPress={() => router.push("/ranking")}
-              testID="rental-detail-ranking-link"
-            />
-          </View>
-        </Card>
-      ) : null}
-
-      {isChosen ? (
-        <Card variant="accent" style={styles.nudge} testID="rental-detail-decision-nudge">
-          <Text variant="subtitle">Comparte tu decisión</Text>
-          <Text>Genera un resumen con imagen, texto o informe HTML para enviarlo o imprimirlo.</Text>
-          <Button
-            label="Resumen de decisión"
-            icon="document-text-outline"
-            onPress={() => router.push("/decision" as Href)}
-            testID="rental-detail-decision-button"
-          />
+      {nextStep ? (
+        <Card variant="accent" style={styles.nudge} testID={nextStep.testID}>
+          <Text variant="label">SIGUIENTE MEJOR PASO</Text>
+          <Text variant="subtitle">{nextStep.title}</Text>
+          <Text>{nextStep.body}</Text>
+          <Button label={nextStep.label} icon={nextStep.icon} onPress={nextStep.onPress} />
         </Card>
       ) : null}
 

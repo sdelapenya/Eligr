@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 
 import { Text } from "@/ui/Text";
@@ -15,21 +16,32 @@ export function ScreenHeader({ eyebrow, title, description }: ScreenHeaderProps)
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.accentBar, { backgroundColor: colors.accent }]} />
-      {eyebrow ? <Text variant="label">{eyebrow}</Text> : null}
+      <View style={styles.markerRow}>
+        <View style={[styles.accentBar, { backgroundColor: colors.accent }]} />
+        {eyebrow ? <Text variant="label" style={[styles.eyebrow, { color: colors.accentDeep }]}>{eyebrow}</Text> : null}
+        <Ionicons name="leaf-outline" size={15} color={colors.accent} />
+      </View>
       <Text variant="title">{title}</Text>
-      {description ? <Text>{description}</Text> : null}
+      {description ? <Text style={{ color: colors.textSecondary }}>{description}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    gap: spacing.sm,
+    gap: spacing.xs,
+  },
+  markerRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.xs,
   },
   accentBar: {
     borderRadius: radius.pill,
     height: 4,
-    width: 56,
+    width: 36,
+  },
+  eyebrow: {
+    flex: 1,
   },
 });

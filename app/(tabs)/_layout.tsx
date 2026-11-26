@@ -1,34 +1,36 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GuardedTabBarButton } from "@/components/GuardedTabBarButton";
-import { radius, spacing } from "@/ui/theme";
+import { EligrMark } from "@/components/EligrLogo";
+import { radius } from "@/ui/theme";
 import { useThemeColors } from "@/ui/theme-context";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const TAB_BAR_HEIGHT = 72;
-const TAB_BAR_PADDING_BOTTOM = 10;
+const TAB_BAR_HEIGHT = 64;
+const TAB_BAR_PADDING_BOTTOM = 6;
 
 const tabTestIds: Record<string, string> = {
   index: "tab-options",
   priorities: "tab-priorities",
-  ranking: "tab-ranking",
+  ranking: "tab-compare",
   premium: "tab-premium",
 };
 
 const tabLabels: Record<string, string> = {
-  index: "Opciones",
-  priorities: "Prioridades",
-  ranking: "Ranking",
+  index: "Mi búsqueda",
+  priorities: "Criterios",
+  ranking: "Comparar",
   premium: "Más",
 };
 
 const tabIcons: Record<string, { active: IconName; inactive: IconName }> = {
   index: { active: "home", inactive: "home-outline" },
   priorities: { active: "options", inactive: "options-outline" },
-  ranking: { active: "podium", inactive: "podium-outline" },
+  ranking: { active: "git-compare", inactive: "git-compare-outline" },
   premium: { active: "ellipsis-horizontal", inactive: "ellipsis-horizontal-outline" },
 };
 
@@ -46,6 +48,7 @@ export default function TabLayout() {
         tabBarHideOnKeyboard: true,
         tabBarLabelStyle: {
           fontSize: 11,
+          fontFamily: "DMSans_700Bold",
           fontWeight: "700",
           marginBottom: 2,
         },
@@ -58,14 +61,14 @@ export default function TabLayout() {
               style={[
                 style,
                 {
-                  borderRadius: radius.md,
-                  marginHorizontal: 4,
-                  marginVertical: 4,
-                  paddingVertical: spacing.xs,
+                  borderRadius: radius.sm,
+                  marginHorizontal: 2,
+                  marginVertical: 2,
+                  paddingVertical: 2,
                 },
                 focused
                   ? {
-                      backgroundColor: colors.accentMuted,
+                      backgroundColor: "transparent",
                     }
                   : undefined,
               ]}
@@ -78,12 +81,13 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.borderLight,
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
           height: TAB_BAR_HEIGHT + bottomInset,
           paddingBottom: TAB_BAR_PADDING_BOTTOM + bottomInset,
           paddingTop: 8,
         },
         tabBarIcon: ({ color, size, focused }) => {
+          if (route.name === "index" && focused) return <EligrMark size={Math.max(24, size)} />;
           const icon = tabIcons[route.name] ?? tabIcons.index;
           return <Ionicons name={focused ? icon.active : icon.inactive} color={color} size={size} />;
         },
@@ -92,19 +96,20 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Opciones",
+          title: "Mi búsqueda",
         }}
       />
       <Tabs.Screen
         name="priorities"
         options={{
-          title: "Prioridades",
+          title: "Criterios",
+          href: null,
         }}
       />
       <Tabs.Screen
         name="ranking"
         options={{
-          title: "Ranking",
+          title: "Comparar",
         }}
       />
       <Tabs.Screen

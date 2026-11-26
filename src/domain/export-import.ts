@@ -1,5 +1,4 @@
 import { getActiveOptions } from "./filters";
-import { FREE_TIER_LIMITS } from "./limits";
 import { sanitizePriorityWeights } from "./seed";
 import { getMergeStats, mergeRentalOptions, type ImportBackupMode } from "./collaboration";
 import { BathroomType, RentalOption, RentalSearch, RentalStatus, RentalType } from "./types";
@@ -172,10 +171,7 @@ export function serializeBackup(backup: EligrBackup): string {
   return JSON.stringify(backup, null, 2);
 }
 
-export function validateBackupImport(backup: EligrBackup, isPremium: boolean): ImportBackupResult | "ok" {
-  if (!isPremium && getActiveOptions(backup.rentalOptions).length > FREE_TIER_LIMITS.rentalOptions) {
-    return "limit_exceeded";
-  }
+export function validateBackupImport(_backup: EligrBackup, _isPremium: boolean): ImportBackupResult | "ok" {
   return "ok";
 }
 
@@ -207,7 +203,7 @@ export function getBackupImportPreview(
     mode === "merge" ? mergeRentalOptions(existingOptions, backup.rentalOptions, "preview") : backup.rentalOptions;
   const resultingActive = getActiveOptions(mergedOptions).length;
   const mergeStats = mode === "merge" ? getMergeStats(existingOptions, backup.rentalOptions) : { newOptions: 0, updatedOptions: 0 };
-  const limitExceeded = !isPremium && resultingActive > FREE_TIER_LIMITS.rentalOptions;
+  const limitExceeded = false;
 
   return {
     valid: true,

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View, Image } from "react-native";
 
 import { getBudgetFit, getBudgetFitLabel } from "@/domain/budget";
@@ -9,9 +9,12 @@ import { statusLabels } from "@/domain/labels";
 import { ScoreContribution } from "@/domain/score-breakdown";
 import { getVisitChecklistSummary } from "@/domain/visit-checklist";
 import { DEFAULT_COMMUTE_MINUTES, getMonthlyTotal, getMoveInCost, usesEstimatedCommute } from "@/domain/rental-costs";
-import { RentalOption, RentalScore } from "@/domain/types";
+import { RentalOption, RentalScore, RentalStatus } from "@/domain/types";
 import { useEligrStore } from "@/store/useEligrStore";
-import { showRentalQuickActions } from "@/utils/rental-quick-actions";
+import { openRentalDetail } from "@/utils/navigation";
+import { showAlert } from "@/utils/alert";
+import { RentalQuickActionsSheet } from "@/components/RentalQuickActionsSheet";
+import { EligrMark } from "@/components/EligrLogo";
 import { Badge } from "@/ui/Badge";
 import { Card } from "@/ui/Card";
 import { Text } from "@/ui/Text";
@@ -35,18 +38,107 @@ function RentalCardComponent({ option, score, rank, maxBudget, scoreContribution
   const discarded = isDiscarded(option);
   const budgetFit = maxBudget != null && maxBudget > 0 ? getBudgetFit(option, maxBudget) : null;
   const estimatedCommute = usesEstimatedCommute(option);
+  const [quickActionsVisible, setQuickActionsVisible] = useState(false);
 
-  const openQuickActions = () => {
-    showRentalQuickActions(option, { setStatus });
+  const applyQuickStatus = (status: RentalStatus) => {
+    setQuickActionsVisible(false);
+    if (setStatus(option.id, status)) return;
+    showAlert("No se pudo actualizar", `No se ha podido cambiar el estado de «${option.title}». Inténtalo de nuevo.`);
   };
+
+  if (compact) {
+    const statusTone = option.status === "favorite" ? styles.statusFavorite : option.status === "visited" || option.status === "visit_planned" ? styles.statusVisit : styles.statusNew;
+    const statusText = option.status === "favorite" ? "Finalista" : option.status === "visited" || option.status === "visit_planned" ? "Visita" : "Nuevo";
+    const facts: { icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
+      { icon: "home-outline", label: option.rentalType === "room" ? "Hab." : option.rentalType === "studio" ? "Estudio" : option.rentalType === "flat" ? "Piso" : "Vivienda" },
+    ];
+    if (option.bathroomType === "private") facts.push({ icon: "water-outline", label: "Propio" });
+    if (option.bathroomType === "shared") facts.push({ icon: "water-outline", label: "Compartido" });
+    if (option.size) facts.push({ icon: "resize-outline", label: `${option.size} m²` });
+    const stage = getCandidateStage(option.status);
+
+    return (
+      <>
+      <Card
+        style={{
+          ...styles.compactCard,
+          ...(discarded ? styles.discarded : undefined),
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Abrir ${option.title}`}
+          testID={`rental-card-${option.id}`}
+          onPress={() => openRentalDetail(option.id)}
+          onLongPress={() => setQuickActionsVisible(true)}
+          delayLongPress={400}
+          style={({ pressed }) => [styles.compactTapArea, pressed && styles.pressed]}
+        >
+            {option.photoUri ? (
+              <Image source={{ uri: option.photoUri }} style={styles.compactThumb} resizeMode="cover" accessibilityIgnoresInvertColors />
+            ) : (
+              <View style={styles.placeholderThumb}>
+                <EligrMark size={42} />
+              </View>
+            )}
+            <View style={styles.compactCopy}>
+              <View style={styles.compactTopRow}>
+                <View style={[styles.statusPill, statusTone]}>
+                  <View style={[styles.statusDot, option.status === "favorite" && styles.statusDotFavorite]} />
+                  <Text variant="caption" style={[styles.statusText, option.status === "favorite" && styles.statusTextFavorite]}>{statusText}</Text>
+                </View>
+                {rank ? <Text variant="caption" style={styles.rankText}>#{rank}</Text> : null}
+              </View>
+              <Text variant="subtitle" numberOfLines={1}>{option.title}</Text>
+              <Text variant="caption" numberOfLines={1} style={styles.location}>{option.locationLabel}</Text>
+              <View style={styles.factRow}>
+                {facts.map((fact) => (
+                  <View key={fact.label} style={styles.fact}>
+                    <Ionicons name={fact.icon} size={14} color={colors.muted} />
+                    <Text variant="caption" style={styles.factLabel}>{fact.label}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.compactFooter}>
+                <Text variant="subtitle" style={styles.compactPrice}>{getMonthlyTotal(option)} €/mes</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.accentDeep} />
+              </View>
+              {!discarded ? <CandidateProgress stage={stage} /> : null}
+            </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Gestionar ${option.title}`}
+          hitSlop={8}
+          onPress={() => setQuickActionsVisible(true)}
+          style={({ pressed }) => [styles.quickMenu, pressed && styles.quickMenuPressed]}
+          testID={`rental-card-actions-${option.id}`}
+        >
+          <Ionicons name="ellipsis-horizontal" size={21} color={colors.accentDeep} />
+        </Pressable>
+      </Card>
+      <RentalQuickActionsSheet
+        option={option}
+        visible={quickActionsVisible}
+        onClose={() => setQuickActionsVisible(false)}
+        onViewDetails={() => {
+          setQuickActionsVisible(false);
+          openRentalDetail(option.id);
+        }}
+        onEdit={() => {
+          setQuickActionsVisible(false);
+          router.push(`/rental/${option.id}/edit`);
+        }}
+        onSetStatus={applyQuickStatus}
+      />
+      </>
+    );
+  }
 
   return (
     <Pressable
       testID={`rental-card-${option.id}`}
-      onPress={() => router.push(`/rental/${option.id}`)}
-      onLongPress={compact ? openQuickActions : undefined}
-      delayLongPress={400}
-      accessibilityHint={compact ? "Mantén pulsado para acciones rápidas" : undefined}
+      onPress={() => openRentalDetail(option.id)}
     >
       {({ pressed }) => (
         <Card
@@ -84,9 +176,17 @@ function RentalCardComponent({ option, score, rank, maxBudget, scoreContribution
               </Text>
             </View>
           </View>
+          <View style={styles.priceBand}>
+            <View style={styles.priceMain}>
+              <Text variant="label" style={styles.priceLabel}>COSTE MENSUAL</Text>
+              <Text style={styles.priceValue}>{getMonthlyTotal(option)} €/mes</Text>
+            </View>
+            <View style={styles.entryCost}>
+              <Text variant="caption" style={styles.entryLabel}>Entrada estimada</Text>
+              <Text variant="subtitle">{getMoveInCost(option)} €</Text>
+            </View>
+          </View>
           <View style={styles.metaGrid}>
-            <Metric colors={colors} icon="cash-outline" label={`${getMonthlyTotal(option)} €/mes`} />
-            <Metric colors={colors} icon="key-outline" label={`${getMoveInCost(option)} € inicial`} />
             <Metric
               colors={colors}
               icon="train-outline"
@@ -129,6 +229,28 @@ function RentalCardComponent({ option, score, rank, maxBudget, scoreContribution
         </Card>
       )}
     </Pressable>
+  );
+}
+
+function getCandidateStage(status: RentalStatus) {
+  if (status === "favorite") return 2;
+  if (status === "visit_planned" || status === "visited") return 1;
+  return 0;
+}
+
+function CandidateProgress({ stage }: { stage: number }) {
+  const { colors } = useThemeColors();
+  return (
+    <View accessibilityLabel={`Progreso: ${stage === 2 ? "finalista" : stage === 1 ? "visita" : "nueva candidata"}`} style={styles.progress}>
+      {[0, 1, 2].map((index) => (
+        <View key={index} style={styles.progressItem}>
+          {index > 0 ? <View style={[styles.progressLine, { backgroundColor: index <= stage ? colors.accent : colors.border }]} /> : null}
+          <View style={[styles.progressDot, { backgroundColor: index <= stage ? colors.accent : colors.surface, borderColor: index <= stage ? colors.accent : colors.border }]}>
+            {index === 2 && stage === 2 ? <Ionicons name="star" size={8} color={colors.surface} /> : null}
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -217,6 +339,118 @@ function createStyles(colors: ColorPalette) {
       borderColor: colors.border,
       borderWidth: StyleSheet.hairlineWidth,
     },
+    compactCard: {
+      alignItems: "stretch",
+      flexDirection: "row",
+      minHeight: 124,
+      padding: spacing.sm,
+    },
+    compactTapArea: {
+      alignItems: "stretch",
+      flex: 1,
+      flexDirection: "row",
+      gap: spacing.md,
+      minWidth: 0,
+    },
+    compactThumb: {
+      borderRadius: radius.md,
+      height: 108,
+      width: 82,
+    },
+    placeholderThumb: {
+      alignItems: "center",
+      backgroundColor: colors.accentMuted,
+      borderColor: colors.accentSoft,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      gap: spacing.sm,
+      height: 108,
+      justifyContent: "center",
+      width: 82,
+    },
+    compactCopy: {
+      flex: 1,
+      gap: 4,
+      justifyContent: "space-between",
+      minWidth: 0,
+    },
+    quickMenu: {
+      alignItems: "center",
+      height: 36,
+      justifyContent: "center",
+      marginLeft: spacing.xs,
+      width: 32,
+    },
+    quickMenuPressed: { opacity: 0.58 },
+    compactTopRow: {
+      alignItems: "center",
+      flexDirection: "row",
+      justifyContent: "space-between",
+    },
+    statusPill: {
+      alignItems: "center",
+      borderRadius: radius.pill,
+      flexDirection: "row",
+      gap: 5,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 3,
+    },
+    statusNew: { backgroundColor: colors.accentMuted },
+    statusVisit: { backgroundColor: colors.warningSoft },
+    statusFavorite: { backgroundColor: colors.accentDeep },
+    statusDot: { backgroundColor: colors.accent, borderRadius: 4, height: 7, width: 7 },
+    statusDotFavorite: { backgroundColor: colors.surface },
+    statusText: { color: colors.accentDeep },
+    statusTextFavorite: { color: colors.surface },
+    rankText: { color: colors.muted },
+    location: { color: colors.muted },
+    factRow: {
+      alignItems: "center",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
+    fact: { alignItems: "center", flexDirection: "row", gap: 3 },
+    factLabel: { color: colors.textSecondary },
+    compactFooter: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: spacing.xs,
+      justifyContent: "space-between",
+    },
+    compactPrice: { color: colors.accentDeep },
+    priceBand: {
+      alignItems: "center",
+      backgroundColor: colors.accentMuted,
+      borderColor: colors.accentSoft,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      padding: spacing.md,
+    },
+    priceMain: {
+      gap: 2,
+    },
+    priceLabel: {
+      color: colors.accentDeep,
+      fontSize: 10,
+    },
+    priceValue: {
+      color: colors.accentDeep,
+      fontFamily: "DMSans_700Bold",
+      fontSize: 22,
+      fontWeight: "800",
+      letterSpacing: -0.5,
+      lineHeight: 27,
+    },
+    entryCost: {
+      alignItems: "flex-end",
+      gap: 2,
+    },
+    entryLabel: {
+      color: colors.muted,
+    },
     scoreLabel: {
       color: "rgba(255,255,255,0.82)",
       fontSize: 10,
@@ -257,5 +491,12 @@ function createStyles(colors: ColorPalette) {
     },
   });
 }
+
+const styles = StyleSheet.create({
+  progress: { alignItems: "center", flexDirection: "row", marginTop: 1 },
+  progressItem: { alignItems: "center", flexDirection: "row" },
+  progressLine: { height: 2, width: 18 },
+  progressDot: { alignItems: "center", borderRadius: 6, borderWidth: 1, height: 11, justifyContent: "center", width: 11 },
+});
 
 export const RentalCard = memo(RentalCardComponent);

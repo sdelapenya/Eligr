@@ -18,15 +18,15 @@ export function Card({ children, style, variant = "default", testID }: CardProps
         card: {
           backgroundColor: colors.surface,
           borderColor: colors.borderLight,
-          borderRadius: radius.lg,
+          borderRadius: radius.lg + 2,
           borderWidth: StyleSheet.hairlineWidth,
           gap: spacing.md,
           padding: spacing.lg,
         },
         default: {},
         muted: { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
-        accent: { backgroundColor: colors.accentMuted, borderColor: colors.accent, borderWidth: 1 },
-        elevated: { backgroundColor: colors.surface, borderColor: "transparent" },
+        accent: { backgroundColor: colors.accentMuted, borderColor: colors.accentSoft, borderWidth: 1 },
+        elevated: { backgroundColor: colors.surface, borderColor: colors.borderLight },
       }),
     [colors],
   );

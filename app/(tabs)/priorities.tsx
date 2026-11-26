@@ -1,10 +1,10 @@
 import Slider from "@react-native-community/slider";
-import { useNavigation, usePreventRemove } from "@react-navigation/native";
-import { router } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { usePreventRemove } from "@react-navigation/native";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackHandler, Pressable, StyleSheet, View } from "react-native";
 
-import { AnimatedRankingRow } from "@/components/AnimatedRankingRow";
 import { EmptyState } from "@/components/EmptyState";
 import { PriorityProfileChips } from "@/components/PriorityProfileChips";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -23,7 +23,7 @@ import { usePrioritiesUiStore } from "@/store/prioritiesUiStore";
 import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
 import { confirmPrioritiesLeave } from "@/utils/priorities-guard";
-import { configureRankingLayoutAnimation, rankingOrderKey } from "@/utils/list-layout-animation";
+import { openRentalDetail } from "@/utils/navigation";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Screen } from "@/ui/Screen";
@@ -45,7 +45,8 @@ const priorityOrder: PriorityKey[] = [
 ];
 
 export default function PrioritiesScreen() {
-  const navigation = useNavigation();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { colors } = useThemeColors();
   const search = useEligrStore((state) => state.search);
   const rentalOptions = useEligrStore((state) => state.rentalOptions);
   const activeOptions = getActiveOptions(rentalOptions);
@@ -53,10 +54,9 @@ export default function PrioritiesScreen() {
   const updatePriorities = useEligrStore((state) => state.updatePriorities);
   const setPrioritiesUi = usePrioritiesUiStore((state) => state.setPrioritiesUi);
   const clearPrioritiesUi = usePrioritiesUiStore((state) => state.clearPrioritiesUi);
-  const chosenOptionId = useEligrStore((state) => state.appMeta.chosenOptionId);
-  const chosenOption = rentalOptions.find((option) => option.id === chosenOptionId);
   const [draft, setDraft] = useState(savedPriorities);
   const [profileId, setProfileId] = useState<PriorityProfileId>("balanced");
+  const [showAllCriteria, setShowAllCriteria] = useState(false);
   const debouncedDraft = useDebouncedValue(draft, 350);
   const isDirty = useMemo(
     () => priorityOrder.some((key) => draft[key] !== savedPriorities[key]),
@@ -73,23 +73,27 @@ export default function PrioritiesScreen() {
 
   useEffect(() => () => clearPrioritiesUi(), [clearPrioritiesUi]);
 
-  usePreventRemove(isDirty, ({ data }) => {
-    confirmPrioritiesLeave(() => navigation.dispatch(data.action));
+  const returnToOrigin = useCallback(() => {
+    // Criterios lives in the tab navigator but is intentionally hidden from
+    // the tab bar. Its tab history can resolve to Inicio instead of the screen
+    // that opened it, so return explicitly to the declared origin.
+    router.replace(from === "search-edit" ? "/search/edit" : "/ranking");
+  }, [from]);
+
+  usePreventRemove(isDirty, () => {
+    confirmPrioritiesLeave(returnToOrigin);
   });
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!isDirty) return false;
-      confirmPrioritiesLeave(() => {
-        if (navigation.canGoBack()) navigation.goBack();
-      });
+      confirmPrioritiesLeave(returnToOrigin);
       return true;
     });
     return () => subscription.remove();
-  }, [isDirty, navigation]);
+  }, [returnToOrigin]);
 
   const openPreviewDetail = (rentalId: string) => {
-    confirmPrioritiesLeave(() => router.push(`/rental/${rentalId}`));
+    confirmPrioritiesLeave(() => openRentalDetail(rentalId));
   };
 
   const strongest = useMemo(
@@ -101,16 +105,6 @@ export default function PrioritiesScreen() {
     if (pool.length === 0) return [];
     return rankRentals(pool, debouncedDraft, getScoreContext(search)).slice(0, 3);
   }, [debouncedDraft, rentalOptions, search]);
-  const previewOrder = useMemo(() => rankingOrderKey(previewRanking), [previewRanking]);
-  const prevPreviewOrder = useRef(previewOrder);
-
-  useEffect(() => {
-    if (prevPreviewOrder.current !== previewOrder) {
-      configureRankingLayoutAnimation();
-      prevPreviewOrder.current = previewOrder;
-    }
-  }, [previewOrder]);
-
   const update = (key: PriorityKey, value: number) => {
     setDraft((current) => ({ ...current, [key]: Math.round(value) }));
   };
@@ -125,8 +119,6 @@ export default function PrioritiesScreen() {
     );
   };
 
-  const selectedProfile = getPriorityProfile(profileId);
-
   const applyProfile = (id: PriorityProfileId) => {
     setProfileId(id);
     setDraft(getPriorityProfile(id).priorities);
@@ -135,61 +127,49 @@ export default function PrioritiesScreen() {
   return (
     <Screen
       testID="priorities-screen"
-      footer={
+      footer={isDirty ? (
         <View style={styles.footer}>
           <Button
+            label="Guardar"
+            icon="checkmark-outline"
+            onPress={saveDraft}
+            style={styles.saveButton}
+            testID="priorities-save-button"
+          />
+        </View>
+      ) : undefined}
+    >
+      <ScreenHeader
+        eyebrow="CRITERIOS"
+        title="Ajusta lo que más importa"
+        description="Empieza con una plantilla y cambia solo lo necesario."
+      />
+      <Button
+        label={from === "search-edit" ? "Volver a la búsqueda" : "Volver a comparación"}
+        variant="ghost"
+        icon="arrow-back-outline"
+        onPress={() => confirmPrioritiesLeave(returnToOrigin)}
+        style={styles.backButton}
+        testID="priorities-back"
+      />
+
+      <Card variant="accent" style={styles.profileCard} testID="priorities-profile-card">
+        <Text variant="subtitle">Elige una base</Text>
+        <PriorityProfileChips value={profileId} onChange={applyProfile} compact />
+        {isDirty ? (
+          <Button
             label="Restablecer"
-            variant="secondary"
             icon="refresh-outline"
+            variant="secondary"
             onPress={() => {
               setProfileId("balanced");
               setDraft(defaultPriorities);
             }}
+            style={styles.resetButton}
             testID="priorities-reset-button"
           />
-          <Button label="Guardar" icon="checkmark-outline" onPress={saveDraft} testID="priorities-save-button" />
-        </View>
-      }
-    >
-      <ScreenHeader
-        eyebrow="Prioridades"
-        title="Ajusta lo que pesa en la decisión."
-        description={`El scoring usa estos pesos para ordenar las opciones. Lo más fuerte ahora: ${strongest
-          .map((key) => priorityLabels[key])
-          .join(", ")}.`}
-      />
-
-      <Card variant="muted" style={styles.weightHelp} testID="priorities-weight-help">
-        <Text variant="subtitle">Cómo afectan los pesos</Text>
-        <Text variant="caption">
-          Cada criterio va de 0 a 10. A 0 no influye en la puntuación; a 10 puede decidir el orden entre opciones
-          parecidas. No hace falta que sumen un total concreto: importa qué pesa más que el resto.
-        </Text>
+        ) : null}
       </Card>
-
-      <Card variant="accent" style={styles.profileCard} testID="priorities-profile-card">
-        <PriorityProfileChips value={profileId} onChange={applyProfile} />
-        <Text variant="caption" style={styles.profileHint}>
-          Plantilla «{selectedProfile.label}»: {selectedProfile.description} Ajusta los sliders y pulsa Guardar para
-          aplicarla al ranking.
-        </Text>
-      </Card>
-
-      {isDirty ? (
-        <Card variant="muted" testID="priorities-unsaved-banner">
-          <Text variant="subtitle">Cambios sin guardar</Text>
-          <Text variant="caption">Pulsa Guardar para aplicar estos pesos al ranking y la comparación.</Text>
-        </Card>
-      ) : null}
-
-      {chosenOption && isDirty ? (
-        <Card variant="muted">
-          <Text variant="subtitle">Elección marcada</Text>
-          <Text variant="caption">
-            «{chosenOption.title}» sigue siendo tu favorita. Al guardar, el ranking puede cambiar pero tu elección se mantiene.
-          </Text>
-        </Card>
-      ) : null}
 
       {activeOptions.length === 0 ? (
         <EmptyState
@@ -207,102 +187,71 @@ export default function PrioritiesScreen() {
         />
       ) : null}
 
-      {activeOptions.length === 1 ? (
-        <Card variant="accent" style={styles.singleOptionNudge} testID="priorities-single-option-nudge">
-          <Text variant="subtitle">Ranking orientativo</Text>
-          <Text>Con una sola opción los pesos aún no muestran tradeoffs claros. Añade otra para ver cómo cambia el orden.</Text>
-          <View style={styles.nudgeActions}>
-            <Button
-              label="Añadir segunda"
-              icon="clipboard-outline"
-              onPress={() => router.push("/rental/new")}
-              testID="priorities-add-second"
-            />
-            <Button
-              label="Rápido"
-              variant="secondary"
-              icon="flash-outline"
-              onPress={() => router.push("/rental/quick")}
-              testID="priorities-quick-add"
-            />
-          </View>
-        </Card>
-      ) : null}
+      <SectionHeader title="Ajustes principales" detail="Cambia solo lo que afecte de verdad a tu decisión." />
 
-      {activeOptions.length >= 2 ? (
-        <Card variant="accent" style={styles.rankingNudge} testID="priorities-ranking-nudge">
-          <Text variant="subtitle">Ya puedes ver el impacto</Text>
-          <Text>
-            Con dos o más opciones, al mover los pesos cambia el orden. Guarda y abre el ranking para pros, contras y
-            avisos completos.
-          </Text>
-          <View style={styles.nudgeActions}>
-            <Button
-              label="Ver ranking"
-              icon="podium-outline"
-              onPress={() => router.push("/ranking")}
-              testID="priorities-go-ranking"
-            />
-            <Button
-              label="Comparar dos"
-              variant="secondary"
-              icon="git-compare-outline"
-              onPress={() => router.push("/compare")}
-              testID="priorities-go-compare"
-            />
-          </View>
-        </Card>
-      ) : null}
+      <View style={styles.list}>
+        {strongest.map((key) => (
+          <PrioritySlider
+            key={key}
+            label={priorityLabels[key]}
+            helpText={priorityHelpText[key]}
+            value={draft[key]}
+            onChange={(value) => update(key, value)}
+          />
+        ))}
+      </View>
 
       {previewRanking.length > 0 ? (
-        <Card variant="muted" testID="priorities-preview">
-          <Text variant="subtitle">Vista previa del ranking</Text>
-          <Text variant="caption">{isDirty ? "Con estos pesos (sin guardar aún):" : "Con los pesos guardados:"}</Text>
-          {previewRanking.map(({ option, score }, index) => (
-            <AnimatedRankingRow key={option.id} optionId={option.id} rank={index + 1}>
-              <Pressable
-                onPress={() => openPreviewDetail(option.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${index + 1}. ${option.title}, ${score.overallScore} de 100. Ver detalle`}
-                style={styles.previewRow}
-                testID={`priorities-preview-row-${index + 1}`}
-              >
-                <Text>
-                  {index + 1}. {option.title} — {score.overallScore}/100
-                </Text>
-              </Pressable>
-            </AnimatedRankingRow>
-          ))}
+        <Card variant="muted" style={styles.previewCard} testID="priorities-preview">
+          <Text variant="label">AHORA DESTACA</Text>
+          <Pressable accessibilityRole="button" onPress={() => openPreviewDetail(previewRanking[0].option.id)} testID="priorities-preview-row-1">
+            <Text variant="subtitle">{previewRanking[0].option.title}</Text>
+            <Text variant="caption">{previewRanking[0].score.overallScore}/100 · Ver por qué</Text>
+          </Pressable>
           {activeOptions.length >= 2 ? (
-            <Button
-              label="Ranking completo"
-              variant="secondary"
-              icon="arrow-forward-outline"
-              onPress={() => router.push("/ranking")}
-              testID="priorities-preview-ranking-link"
-            />
+            <Pressable onPress={() => router.push("/ranking")} testID="priorities-preview-ranking-link">
+              <Text variant="caption">Ver comparación completa →</Text>
+            </Pressable>
           ) : null}
         </Card>
       ) : null}
 
-      <SectionHeader title="Pesos de scoring" detail="0 no cuenta · 10 decide mucho" />
-
-      {priorityGroups.map((group) => (
-        <View key={group.title} style={styles.group}>
-          <Text variant="label">{group.title}</Text>
-          <View style={styles.list}>
-            {group.keys.map((key) => (
-              <PrioritySlider
-                key={key}
-                label={priorityLabels[key]}
-                helpText={priorityHelpText[key]}
-                value={draft[key]}
-                onChange={(value) => update(key, value)}
-              />
-            ))}
-          </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showAllCriteria }}
+        onPress={() => setShowAllCriteria((current) => !current)}
+        style={[styles.advancedToggle, { borderColor: colors.border, backgroundColor: colors.surface }]}
+        testID="priorities-advanced-toggle"
+      >
+        <View style={styles.advancedCopy}>
+          <Text variant="subtitle">{showAllCriteria ? "Ver solo lo importante" : "Ajustar en detalle"}</Text>
+          <Text variant="caption">{showAllCriteria ? "Oculta los ajustes secundarios." : "Solo si lo necesitas."}</Text>
         </View>
-      ))}
+        <Ionicons name={showAllCriteria ? "chevron-up" : "chevron-down"} size={20} color={colors.accentDeep} />
+      </Pressable>
+
+      {showAllCriteria
+        ? priorityGroups.map((group) => {
+            const secondaryKeys = group.keys.filter((key) => !strongest.includes(key));
+            if (secondaryKeys.length === 0) return null;
+            return (
+              <View key={group.title} style={styles.group}>
+                <Text variant="label">{group.title}</Text>
+                <View style={styles.list}>
+                  {secondaryKeys.map((key) => (
+                    <PrioritySlider
+                      key={key}
+                      label={priorityLabels[key]}
+                      helpText={priorityHelpText[key]}
+                      value={draft[key]}
+                      onChange={(value) => update(key, value)}
+                    />
+                  ))}
+                </View>
+              </View>
+            );
+          })
+        : null}
     </Screen>
   );
 }
@@ -345,14 +294,8 @@ function PrioritySlider({
 }
 
 const styles = StyleSheet.create({
-  weightHelp: {
-    gap: spacing.xs,
-  },
   profileCard: {
     gap: spacing.sm,
-  },
-  profileHint: {
-    opacity: 0.9,
   },
   group: {
     gap: spacing.sm,
@@ -373,21 +316,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   footer: {
-    flexDirection: "row",
-    gap: spacing.md,
+    alignItems: "stretch",
   },
+  saveButton: { width: "100%" },
+  backButton: { alignSelf: "flex-start" },
   previewRow: {
     paddingVertical: spacing.xs,
   },
-  singleOptionNudge: {
-    gap: spacing.sm,
-  },
-  rankingNudge: {
-    gap: spacing.sm,
-  },
-  nudgeActions: {
+  resetButton: { alignSelf: "flex-start", minHeight: 40, paddingHorizontal: spacing.md },
+  previewCard: { gap: spacing.xs },
+  advancedToggle: {
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
+    gap: spacing.md,
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
+  advancedCopy: { flex: 1, gap: 2 },
 });

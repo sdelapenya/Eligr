@@ -1,12 +1,14 @@
 export const FREE_TIER_LIMITS = {
   activeSearches: 1,
-  rentalOptions: 5,
+  // Kept only to read backups from earlier versions. The app has no paid plan
+  // yet, so blocking a real search after five listings is misleading.
+  rentalOptions: Number.MAX_SAFE_INTEGER,
 } as const;
 
-export function canAddRentalOption(count: number, isPremium: boolean) {
-  return isPremium || count < FREE_TIER_LIMITS.rentalOptions;
+export function canAddRentalOption(_count: number, _isPremium: boolean) {
+  return true;
 }
 
-export function canReactivateFromDiscarded(activeCount: number, isPremium: boolean) {
-  return canAddRentalOption(activeCount, isPremium);
+export function canReactivateFromDiscarded(_activeCount: number, _isPremium: boolean) {
+  return true;
 }

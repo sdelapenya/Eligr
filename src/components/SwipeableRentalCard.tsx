@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { isDiscarded } from "@/domain/filters";
 import { RentalCard, RentalCardProps } from "@/components/RentalCard";
-import { FREE_TIER_LIMITS, useEligrStore } from "@/store/useEligrStore";
+import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
 import { showAlert } from "@/utils/alert";
 import { radius } from "@/ui/theme";
@@ -46,10 +46,7 @@ function SwipeableRentalCardInner(props: RentalCardProps) {
       showToast(label);
       return;
     }
-    showAlert(
-      "Límite alcanzado",
-      `El plan free permite ${FREE_TIER_LIMITS.rentalOptions} opciones activas. Descarta alguna o activa premium.`,
-    );
+    showAlert("No se pudo actualizar", "No se ha podido cambiar el estado de la opción. Inténtalo de nuevo.");
   };
 
   const panResponder = useRef(

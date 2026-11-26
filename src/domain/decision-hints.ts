@@ -14,27 +14,27 @@ export function getDecisionHint(search: RentalSearch, rentalOptions: RentalOptio
 
   if (active.length === 0) {
     return {
-      title: "Empieza tu comparación",
-      body: "Pega un anuncio o añade un alquiler en menos de 2 minutos. Con dos opciones ya verás un ranking.",
-      actionLabel: "Añadir opción",
+      title: "Añade tu primer anuncio",
+      body: "Pega un anuncio o añade sus datos básicos. Con dos opciones podrás compararlas.",
+      actionLabel: "Añadir anuncio",
       actionRoute: "/rental/new",
     };
   }
 
   if (active.length === 1) {
     return {
-      title: "Falta una para comparar",
-      body: "Con dos opciones activas el ranking ya tiene sentido. Pega otro anuncio o usa añadir rápido.",
-      actionLabel: "Añadir segunda",
+      title: "Añade otra opción",
+      body: "Con dos opciones ya podrás compararlas.",
+      actionLabel: "Añadir otra",
       actionRoute: "/rental/new",
     };
   }
 
   if (active.length === 2) {
     return {
-      title: "¡Listo para comparar!",
-      body: "Ya tienes dos opciones. Mira el ranking para ver cuál encaja mejor con tus prioridades.",
-      actionLabel: "Ver ranking",
+      title: "Compara tus opciones",
+      body: "Ya tienes dos opciones listas para decidir.",
+      actionLabel: "Comparar",
       actionRoute: "/ranking",
     };
   }

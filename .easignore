@@ -1,0 +1,36 @@
+# Build source only: prevent local test artifacts and dependency recovery copies
+# from being scanned or uploaded by EAS on Windows.
+.git/
+.github/
+.maestro/
+.expo/
+.expo-shared/
+.expo-export-test/
+.expo-export-test-current/
+node_modules/
+node_modules.eligr-repair-*/
+dist/
+android/
+ios/
+.gradle/
+.gradle-local/
+.idea/
+parked/
+docs/play-assets/
+*.log
+*.bak
+pnpm-lock.yaml
+
+# Local-only editor and diagnostic files.
+AGENTS.md
+_write-test.txt
+test-write.txt
+patch-test.txt
+from-ps.txt
+tmp-screenshot.png
+lines.json
+dopatch.py
+fix06.js
+patch.py
+patch06.js
+w.js

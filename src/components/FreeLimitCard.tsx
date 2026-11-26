@@ -1,7 +1,6 @@
 import { Href, router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
-import { FREE_TIER_LIMITS } from "@/domain/limits";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Text } from "@/ui/Text";
@@ -15,10 +14,9 @@ type FreeLimitCardProps = {
 export function FreeLimitCard({ activeCount, onViewDiscarded }: FreeLimitCardProps) {
   return (
     <Card variant="muted" testID="free-limit-card">
-      <Text variant="subtitle">Límite free alcanzado</Text>
+      <Text variant="subtitle">Organiza tus opciones</Text>
       <Text>
-        Tienes {activeCount} de {FREE_TIER_LIMITS.rentalOptions} opciones activas. Descarta alguna para liberar hueco.
-        Premium (opciones ilimitadas) llegará pronto; mientras tanto usa descartadas.
+        Tienes {activeCount} opciones activas. Marca como descartadas las que ya no quieras comparar para mantener la lista clara.
       </Text>
       <View style={styles.actions}>
         {onViewDiscarded ? (

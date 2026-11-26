@@ -12,6 +12,7 @@ import { buildChosenOptionSummary } from "@/domain/summary";
 import { buildDecisionReportHtml } from "@/domain/report-html";
 import { scoreRental } from "@/domain/scoring";
 import { useEligrStore } from "@/store/useEligrStore";
+import { goBackOrOptions } from "@/utils/navigation";
 import { showAlert } from "@/utils/alert";
 import { shareContent } from "@/utils/share-content";
 import { shareHtmlReport } from "@/utils/share-report";
@@ -116,7 +117,7 @@ export default function DecisionScreen() {
         label="Volver"
         variant="ghost"
         icon="arrow-back-outline"
-        onPress={() => router.back()}
+        onPress={goBackOrOptions}
         testID="decision-back-button"
       />
 

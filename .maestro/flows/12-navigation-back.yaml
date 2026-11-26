@@ -1,0 +1,61 @@
+appId: com.sdelapenya.eligr
+---
+- runFlow:
+    file: ../subflows/boot.yaml
+- runFlow:
+    file: ../subflows/options-visible.yaml
+
+# El botón visible vuelve al listado que abrió el anuncio.
+- tapOn:
+    id: "rental-card-rental-1"
+- extendedWaitUntil:
+    visible:
+      id: "rental-detail-screen"
+    timeout: 15000
+- tapOn:
+    id: "rental-detail-back"
+- extendedWaitUntil:
+    visible:
+      id: "options-screen"
+    timeout: 15000
+- assertVisible:
+    id: "rental-card-rental-1"
+
+# El botón físico de Android sigue el mismo recorrido.
+- tapOn:
+    id: "rental-card-rental-1"
+- extendedWaitUntil:
+    visible:
+      id: "rental-detail-screen"
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "options-screen"
+    timeout: 15000
+
+# Si el origen es Ranking, Volver conserva ese contexto en vez de ir a Opciones.
+- tapOn:
+    id: "tab-compare"
+- extendedWaitUntil:
+    visible:
+      id: "ranking-screen"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "ranking-top-detail"
+    direction: DOWN
+    timeout: 60000
+    centerElement: true
+- tapOn:
+    id: "ranking-top-detail"
+- extendedWaitUntil:
+    visible:
+      id: "rental-detail-screen"
+    timeout: 15000
+- tapOn:
+    id: "rental-detail-back"
+- extendedWaitUntil:
+    visible:
+      id: "ranking-screen"
+    timeout: 15000

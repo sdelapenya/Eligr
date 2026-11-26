@@ -13,7 +13,8 @@ appId: com.sdelapenya.eligr
 - tapOn:
     id: "intake-paste-mode"
 - extendedWaitUntil:
-    visible: "Pega el anuncio"
+    visible:
+      id: "intake-paste-card"
     timeout: 15000
 - tapOn: "Volver"
 - extendedWaitUntil:

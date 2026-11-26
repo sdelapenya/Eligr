@@ -3,7 +3,10 @@
 .expo/
 .expo-shared/
 .expo-export-test/
+.expo-export-test-current/
 node_modules/
+node_modules.eligr-repair-*/
+pnpm-lock.yaml
 dist/
 npm-debug.*
 *.log

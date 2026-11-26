@@ -10,6 +10,7 @@ import { getActiveOptions } from "@/domain/filters";
 import { rentalTypeLabels, statusLabels } from "@/domain/labels";
 import { RentalOption } from "@/domain/types";
 import { useEligrStore } from "@/store/useEligrStore";
+import { goBackOrOptions } from "@/utils/navigation";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Screen } from "@/ui/Screen";
@@ -40,7 +41,7 @@ export default function VisitPickScreen() {
         label="Volver"
         variant="ghost"
         icon="arrow-back-outline"
-        onPress={() => router.back()}
+        onPress={goBackOrOptions}
         testID="visit-pick-back"
       />
 

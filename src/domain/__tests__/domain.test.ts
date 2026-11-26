@@ -52,6 +52,99 @@ function run() {
   const parsed = parsePastedListingText("Habitación en Chamberí\n750 €/mes\nGastos incluidos");
   assert(parsed.monthlyPrice === 750, "parse price");
   assert(Boolean(parsed.title), "parse title");
+  const linkOnly = parsePastedListingText("", "https://www.idealista.com/inmueble/123/");
+  assert(linkOnly.sourceUrl?.includes("idealista.com") === true, "keep link-only listing");
+  assert(linkOnly.monthlyPrice === undefined, "link-only listing does not invent price");
+  const idealistaOcr = parsePastedListingText(
+    "< Listado\nHabitación\n700 €/mes\nAlquiler de habitación en Calle de José Ortega y Gasset, 92\nLista, Madrid",
+  );
+  assert(idealistaOcr.title === "Alquiler de habitación en Calle de José Ortega y Gasset, 92", "prefer listing heading over portal navigation");
+
+  const wrappedIdealistaOcr = parsePastedListingText(
+    "< Listado\nHabitación\nAlquiler de habitación en\nCalle de José Ortega y Gasset, 92\nLista, Madrid\n700 €/mes",
+  );
+  assert(
+    wrappedIdealistaOcr.title === "Alquiler de habitación en Calle de José Ortega y Gasset, 92",
+    "join wrapped listing heading from OCR",
+  );
+
+  const twiceWrappedIdealistaOcr = parsePastedListingText(
+    "< Listado\nAlquiler de habitación en\nCalle de José Ortega y\nGasset, 92\nLista, Madrid\n700 €/mes",
+  );
+  assert(
+    twiceWrappedIdealistaOcr.title === "Alquiler de habitación en Calle de José Ortega y Gasset, 92",
+    "join a street address wrapped across two OCR continuation lines",
+  );
+  assert(idealistaOcr.locationLabel === "Lista", "prefer barrio-city location over street heading");
+
+  const addressOnlyOcr = parsePastedListingText(
+    "Fotocasa\nHabitación\nCalle de Alcalá\n123, 4º B\n650 €/mes\nFianza 1.300 €",
+  );
+  assert(addressOnlyOcr.title === "Habitación en Calle de Alcalá 123, 4º B", "build a useful title from a split OCR address");
+  assert(addressOnlyOcr.locationLabel === undefined, "never use a street as a barrio or municipality");
+  assert(addressOnlyOcr.monthlyPrice === 650, "prefer monthly rent over a different euro amount");
+  assert(addressOnlyOcr.deposit === 1300, "extract labelled deposit independently");
+
+  const streetThenTown = parsePastedListingText(
+    "Alquiler de piso en Calle Real 23\nFuenlabrada\n850 €/mes",
+  );
+  assert(streetThenTown.locationLabel === "Fuenlabrada", "read a municipality placed below a street in OCR");
+
+  const splitStreetThenTown = parsePastedListingText(
+    "Calle de Alcala\n123\nFuenlabrada\n650 EUR",
+  );
+  assert(
+    splitStreetThenTown.locationLabel === "Fuenlabrada",
+    "read a municipality after an OCR-split street number",
+  );
+  assert(
+    splitStreetThenTown.title === "Vivienda en Calle de Alcala 123",
+    "keep an OCR-split street in the title while reading the following municipality",
+  );
+
+  const labeledTown = parsePastedListingText(
+    "Piso exterior\nC/ Mayor 4\nMunicipio: Móstoles\n900 €/mes",
+  );
+  assert(labeledTown.locationLabel === "Móstoles", "prefer an explicitly labelled municipality over a street");
+
+  const streetCommaTown = parsePastedListingText(
+    "Calle de Alcalá, Madrid\n1.100 €/mes",
+  );
+  assert(streetCommaTown.locationLabel === undefined, "do not mistake an address-city line for a barrio-city pair");
+
+  const linkAndText = parsePastedListingText(
+    "https://www.idealista.com/inmueble/456/\nPiso luminoso en Ruzafa\nRuzafa, Valencia\n950 euros al mes",
+  );
+  assert(linkAndText.sourceUrl?.endsWith("/456/") === true, "separate URL pasted in the same field as listing text");
+  assert(linkAndText.monthlyPrice === 950, "parse euros per month written as words");
+  assert(linkAndText.locationLabel === "Ruzafa", "extract locality without a fixed city list");
+
+  const inlinePortalCopy = parsePastedListingText(
+    "Alquiler de piso en Calle de la Constancia, 9, Prosperidad, Madrid. 1.500 EUR/mes. Fianza: 1 mes. 65 m2. 2 habitaciones.",
+  );
+  assert(inlinePortalCopy.monthlyPrice === 1500, "parse a monthly EUR amount from a one-line portal copy");
+  assert(inlinePortalCopy.locationLabel === "Prosperidad", "prefer an inline barrio over street and city");
+  assert(inlinePortalCopy.deposit === 1500, "derive a one-month deposit from the parsed monthly rent");
+  assert(inlinePortalCopy.rentalType === "flat", "do not classify a flat as a room because it has bedrooms");
+
+  const depositBeforeRent = parsePastedListingText("Fianza 1.200 €\nAlquiler mensual 700 €\nZona de Triana\nPiso exterior");
+  assert(depositBeforeRent.monthlyPrice === 700, "do not mistake deposit for monthly rent");
+  assert(depositBeforeRent.deposit === 1200, "keep deposit when it appears before rent");
+  assert(depositBeforeRent.locationLabel === "Triana", "stop labelled location at the end of its OCR line");
+
+  const abbreviatedAddress = parsePastedListingText("Habitación\nC/ Fuencarral 81\nMalasaña, Madrid\n720 €/mes\nGastos 60 €");
+  assert(abbreviatedAddress.title === "Habitación en C/ Fuencarral 81", "recognize abbreviated street address from OCR");
+  assert(abbreviatedAddress.estimatedBills === 60, "extract labelled monthly expenses separately");
+
+  const singleLinePortalCopy = parsePastedListingText(
+    "Alquiler de piso en Calle de la Constancia 9, Prosperidad, Madrid. 1500 EUR al mes. 2 habitaciones, 65 m2.",
+  );
+  assert(
+    singleLinePortalCopy.title === "Alquiler de piso en Calle de la Constancia 9, Prosperidad, Madrid.",
+    "keep a one-line portal title free of price and feature metadata",
+  );
+  assert(singleLinePortalCopy.locationLabel === "Prosperidad", "parse a compact barrio in a one-line portal copy");
+  assert(singleLinePortalCopy.monthlyPrice === 1500, "parse a one-line monthly price");
 
   const pricey = { ...sampleRentalOptions[0], monthlyPrice: 900, billsIncluded: true, estimatedBills: 0 };
   assert(getBudgetFit(pricey, 800) === "over", "budget over");
@@ -66,9 +159,9 @@ function run() {
 
   assert(daysUntilMoveIn("2026-07-01") !== null, "move in parse");
 
-  assert(canReactivateFromDiscarded(4, false), "can reactivate when under free limit");
-  assert(!canReactivateFromDiscarded(5, false), "cannot reactivate at free limit");
-  assert(canReactivateFromDiscarded(10, true), "premium ignores reactivate limit");
+  assert(canReactivateFromDiscarded(4, false), "can reactivate an option");
+  assert(canReactivateFromDiscarded(12, false), "can reactivate without an artificial limit");
+  assert(canReactivateFromDiscarded(12, true), "legacy premium flag remains compatible");
 
   const oversizedBackup = {
     version: 1 as const,
@@ -80,8 +173,8 @@ function run() {
       status: "new" as const,
     })),
   };
-  assert(validateBackupImport(oversizedBackup, false) === "limit_exceeded", "import limit free");
-  assert(validateBackupImport(oversizedBackup, true) === "ok", "import limit premium");
+  assert(validateBackupImport(oversizedBackup, false) === "ok", "import unlimited backup");
+  assert(validateBackupImport(oversizedBackup, true) === "ok", "legacy premium backup remains compatible");
 
   const sanitized = parseBackup(
     JSON.stringify({

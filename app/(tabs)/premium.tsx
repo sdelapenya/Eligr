@@ -1,6 +1,7 @@
 import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Linking, StyleSheet, Switch, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Switch, View } from "react-native";
 
 import { getActiveOptions, getScoringPool } from "@/domain/filters";
 import { getBackupImportPreview, countOptionsWithPhotos } from "@/domain/export-import";
@@ -11,15 +12,12 @@ import { buildRankingReportHtml } from "@/domain/report-html";
 import { getScoreContext } from "@/domain/score-context";
 import { rankRentals } from "@/domain/scoring";
 import { ensureVisitReminderPermissions } from "@/domain/visit-reminders";
-import { SectionHeader } from "@/components/SectionHeader";
-import { FREE_TIER_LIMITS, useEligrStore } from "@/store/useEligrStore";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
 import { showAlert, showDestructiveConfirm } from "@/utils/alert";
 import { shareHtmlReport } from "@/utils/share-report";
 import { shareContent } from "@/utils/share-content";
-import { showDevPremiumToggle } from "@/utils/dev";
-import { isExpoGo } from "@/utils/runtime";
-import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Input } from "@/ui/Input";
@@ -28,34 +26,13 @@ import { Text } from "@/ui/Text";
 import { ThemeMode, spacing } from "@/ui/theme";
 import { useThemeColors } from "@/ui/theme-context";
 
-const PRIVACY_POLICY_URL = "https://sergio.sdelapenya.dev/eligr/privacy/";
-
-const freeFeatures = [
-  "1 búsqueda activa",
-  `Hasta ${FREE_TIER_LIMITS.rentalOptions} opciones activas`,
-  "Scoring, ranking y comparación",
-  "Plantillas de prioridades (estudiante, pareja, teletrabajo)",
-  "Checklist y notas de visita",
-  "Compartir top 3 y comparación de 2",
-  "Informe HTML (top 3)",
-  "Exportar / importar backup (archivo o texto)",
-  "Decidir en conjunto: compartir e importar con «Combinar»",
-  "Opinión rápida pareja/compañero en detalle y comparar",
-  "Recordatorios tras visita (2 h y 24 h)",
-];
-
-const premiumFeatures = [
-  "Opciones activas ilimitadas",
-  "Compartir ranking completo",
-  "Informe HTML ranking completo",
-];
+const PRIVACY_POLICY_URL = "https://sdelapenya.github.io/Eligr/privacy.html";
+const FEEDBACK_EMAIL_URL = "mailto:sdelapenya1991@gmail.com?subject=Comentario%20sobre%20Eligr";
 
 export default function PremiumScreen() {
-  const isPremium = useEligrStore((state) => state.search.isPremium);
   const search = useEligrStore((state) => state.search);
   const rentalOptions = useEligrStore((state) => state.rentalOptions);
   const activeCount = getActiveOptions(rentalOptions).length;
-  const togglePremiumPreview = useEligrStore((state) => state.togglePremiumPreview);
   const resetToSampleData = useEligrStore((state) => state.resetToSampleData);
   const exportBackupJson = useEligrStore((state) => state.exportBackupJson);
   const importBackupJson = useEligrStore((state) => state.importBackupJson);
@@ -63,18 +40,19 @@ export default function PremiumScreen() {
   const chosenOptionId = useEligrStore((state) => state.appMeta.chosenOptionId);
   const chosenOption = rentalOptions.find((item) => item.id === chosenOptionId);
   const setVisitRemindersEnabled = useEligrStore((state) => state.setVisitRemindersEnabled);
-  const themeMode = useEligrStore((state) => state.appMeta.themeMode ?? "system");
+  const themeMode = useEligrStore((state) => state.appMeta.themeMode ?? "light");
   const setThemeMode = useEligrStore((state) => state.setThemeMode);
   const { colors, isDark } = useThemeColors();
   const [importText, setImportText] = useState("");
   const [pendingFileImport, setPendingFileImport] = useState<string | null>(null);
   const [showAdvancedImport, setShowAdvancedImport] = useState(false);
+  const [showDataTools, setShowDataTools] = useState(false);
   const [importMode, setImportMode] = useState<ImportBackupMode>("merge");
 
   const previewSource = pendingFileImport ?? importText;
   const importPreview = useMemo(
-    () => (previewSource.trim() ? getBackupImportPreview(previewSource, isPremium, rentalOptions, importMode) : null),
-    [previewSource, isPremium, rentalOptions, importMode],
+    () => (previewSource.trim() ? getBackupImportPreview(previewSource, true, rentalOptions, importMode) : null),
+    [previewSource, rentalOptions, importMode],
   );
 
   const resetData = () => {
@@ -154,11 +132,6 @@ export default function PremiumScreen() {
           ? "Se han combinado las opciones del backup con las tuyas."
           : "Tu búsqueda y opciones se han restaurado.",
       );
-    } else if (result === "limit_exceeded") {
-      showAlert(
-        "Límite del plan gratis",
-        `El backup tiene más de ${FREE_TIER_LIMITS.rentalOptions} opciones activas. Activa premium o edita el archivo.`,
-      );
     } else {
       showAlert("Error", "El backup no es válido. Debe ser un archivo exportado por Eligr.");
     }
@@ -211,8 +184,7 @@ export default function PremiumScreen() {
       return;
     }
     const ranking = rankRentals(pool, search.priorities, getScoreContext(search));
-    const limit = isPremium ? ranking.length : 3;
-    const html = buildRankingReportHtml(search, ranking.slice(0, limit));
+    const html = buildRankingReportHtml(search, ranking);
     const result = await shareHtmlReport(html, "eligr-ranking");
     if (result === "unavailable") {
       showAlert("No disponible", "Tu dispositivo no permite compartir el informe.");
@@ -237,22 +209,25 @@ export default function PremiumScreen() {
 
   return (
     <Screen testID="premium-screen">
-      <SectionHeader
-        title="Más"
-        detail="Plan, datos locales y ajustes de la app"
+      <ScreenHeader
+        eyebrow="MÁS"
+        title="Tu espacio"
+        description="Solo lo necesario para llevar tu búsqueda a tu manera."
       />
 
       {activeCount >= 2 && !chosenOption ? (
-        <Card variant="accent" style={styles.planCard} testID="premium-choose-nudge">
-          <Text variant="subtitle">¿Ya tienes favorita?</Text>
-          <Text>
-            Marca «Esta es mi elección» en el detalle de un piso para generar el resumen compartible desde aquí.
-          </Text>
+        <Card variant="accent" style={styles.planNudge} testID="premium-choose-nudge">
+          <View style={styles.planCopy}>
+            <Text variant="subtitle">¿Tienes una favorita?</Text>
+            <Text variant="caption">Compárala antes de decidir.</Text>
+          </View>
           <Button
-            label="Ver ranking"
+            label="Comparar"
             icon="podium-outline"
+            variant="secondary"
             onPress={() => router.push("/ranking")}
             testID="premium-go-ranking"
+            style={styles.planAction}
           />
         </Card>
       ) : null}
@@ -272,54 +247,24 @@ export default function PremiumScreen() {
         </Card>
       ) : null}
 
-      <Card variant="accent" style={styles.planCard}>
-        <View style={styles.row}>
-          <Text variant="subtitle">Pase de decisión</Text>
-          <Badge label={isPremium ? "Premium" : "Gratis"} tone={isPremium ? "good" : "neutral"} />
-        </View>
-        <Text>
-          {isPremium
-            ? `Tienes ${activeCount} opción${activeCount === 1 ? "" : "es"} activa${activeCount === 1 ? "" : "s"} sin límite.`
-            : `Plan gratis: ${activeCount}/${FREE_TIER_LIMITS.rentalOptions} opciones activas. Las descartadas no cuentan.`}
-        </Text>
-        <FeatureList items={isPremium ? premiumFeatures : freeFeatures} tone={isPremium ? "accent" : "default"} />
-        {showDevPremiumToggle ? (
-          <Button
-            label={isPremium ? "Volver a gratis" : "Activar preview premium"}
-            icon={isPremium ? "lock-closed-outline" : "sparkles-outline"}
-            onPress={togglePremiumPreview}
-            testID="premium-toggle-button"
-          />
-        ) : (
-          <Text variant="caption">
-            Premium próximamente: opciones ilimitadas y exportación completa del ranking.
-          </Text>
-        )}
-      </Card>
-
-      <Card>
-        <Text variant="subtitle">Privacidad</Text>
-        <Text variant="caption">
-          Eligr guarda tus datos en el dispositivo. Puedes leer la política completa en la web.
-        </Text>
-        <Button
-          label="Política de privacidad"
-          icon="document-text-outline"
-          onPress={() => {
-            void Linking.openURL(PRIVACY_POLICY_URL);
-          }}
+      <Card style={styles.settingsCard}>
+        <SettingsRow
+          icon="lock-closed-outline"
+          title="Privacidad"
+          detail="Tus datos se quedan en este dispositivo"
+          onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)}
           testID="premium-privacy-link"
         />
-      </Card>
-
-      <Card>
+        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
         <View style={styles.row}>
-          <View style={styles.toggleCopy}>
-            <Text variant="subtitle">Recordatorios de visita</Text>
-            <Text>
-              Te avisamos a las 2 h y 24 h si marcas una visita y aún no registras impresiones.
-              {isExpoGo() ? " En Expo Go no funciona: usa npm run android:dev." : " Requiere la app de desarrollo instalada."}
-            </Text>
+          <View style={styles.settingLeading}>
+            <View style={[styles.settingIcon, { backgroundColor: colors.accentMuted }]}>
+              <Ionicons name="notifications-outline" size={18} color={colors.accentDeep} />
+            </View>
+            <View style={styles.toggleCopy}>
+              <Text variant="subtitle">Recordatorios</Text>
+              <Text variant="caption">Para cerrar impresiones después de una visita.</Text>
+            </View>
           </View>
           <Switch
             value={visitRemindersEnabled}
@@ -328,35 +273,66 @@ export default function PremiumScreen() {
             thumbColor={visitRemindersEnabled ? colors.accentDeep : colors.surface}
           />
         </View>
-      </Card>
-
-      <Card>
-        <Text variant="subtitle">Apariencia</Text>
-        <Text variant="caption">{isDark ? "Modo oscuro activo" : "Modo claro activo"}</Text>
-        <View style={styles.themeRow}>
-          {(["system", "light", "dark"] as ThemeMode[]).map((mode) => (
-            <Button
-              key={mode}
-              label={mode === "system" ? "Sistema" : mode === "light" ? "Claro" : "Oscuro"}
-              variant={themeMode === mode ? "primary" : "secondary"}
-              onPress={() => setThemeMode(mode)}
-            />
-          ))}
+        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
+        <View style={styles.appearanceRow}>
+          <View style={styles.settingLeading}>
+            <View style={[styles.settingIcon, { backgroundColor: colors.accentMuted }]}>
+              <Ionicons name="color-palette-outline" size={18} color={colors.accentDeep} />
+            </View>
+            <View style={styles.toggleCopy}>
+              <Text variant="subtitle">Apariencia</Text>
+              <Text variant="caption">{isDark ? "Modo oscuro activo" : "Modo claro activo"}</Text>
+            </View>
+          </View>
+          <View style={styles.themeRow}>
+            {(["system", "light", "dark"] as ThemeMode[]).map((mode) => (
+              <Pressable
+                key={mode}
+                accessibilityRole="button"
+                accessibilityState={{ selected: themeMode === mode }}
+                accessibilityLabel={mode === "system" ? "Usar apariencia del sistema" : `Usar modo ${mode === "light" ? "claro" : "oscuro"}`}
+                onPress={() => setThemeMode(mode)}
+                style={[styles.themeChoice, { borderColor: themeMode === mode ? colors.accent : colors.border, backgroundColor: themeMode === mode ? colors.accentMuted : colors.surface }]}
+              >
+                <Text variant="caption" style={{ color: themeMode === mode ? colors.accentDeep : colors.textSecondary }}>
+                  {mode === "system" ? "Auto" : mode === "light" ? "Claro" : "Oscuro"}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
-      </Card>
-
-      <Card>
-        <Text variant="subtitle">Informes</Text>
-        <Text>Exporta un informe HTML del ranking. En el navegador puedes imprimirlo como PDF.</Text>
-        <Button
-          label={isPremium ? "Exportar ranking completo" : "Exportar top 3"}
-          variant="secondary"
+        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
+        <SettingsRow
           icon="document-text-outline"
+          title="Informe de la búsqueda"
+          detail="Comparte el ranking completo cuando lo necesites"
           onPress={exportRankingReport}
           testID="premium-export-report-button"
         />
+        <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
+        <SettingsRow
+          icon="chatbubble-ellipses-outline"
+          title="Ayuda y comentarios"
+          detail="Cuéntanos qué te resulta difícil o mejorable"
+          onPress={() => void Linking.openURL(FEEDBACK_EMAIL_URL)}
+          testID="premium-feedback-link"
+        />
       </Card>
 
+      <Card variant="muted" style={styles.dataHub} testID="premium-data-hub">
+        <Text variant="subtitle">Datos y copia</Text>
+        <Text variant="caption">Guarda una copia, pásala a otro móvil o comparte una búsqueda para decidir en conjunto.</Text>
+        <Button
+          label={showDataTools ? "Ocultar herramientas" : "Gestionar datos"}
+          variant="secondary"
+          icon="folder-open-outline"
+          onPress={() => setShowDataTools((current) => !current)}
+          testID="premium-data-tools-toggle"
+        />
+      </Card>
+
+      {showDataTools ? (
+        <>
       <Card variant="accent" testID="premium-collaboration-card">
         <Text variant="subtitle">Decidir en conjunto</Text>
         <Text>
@@ -468,6 +444,8 @@ export default function PremiumScreen() {
         <Text>Todo se guarda en el dispositivo. Puedes restablecer la demo si quieres ver el ejemplo otra vez.</Text>
         <Button label="Restablecer demo" variant="danger" icon="refresh-outline" onPress={resetData} />
       </Card>
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -502,11 +480,6 @@ function ImportPreviewCard({
         <Text variant="caption">Opciones</Text>
         <Text variant="subtitle">{preview.totalOptions} total · {preview.activeOptions} activas</Text>
       </View>
-      {preview.limitExceeded ? (
-        <Text variant="caption" style={{ color: colors.danger }}>
-          Supera el límite gratis ({FREE_TIER_LIMITS.rentalOptions} activas). Activa premium o edita el backup.
-        </Text>
-      ) : null}
       {preview.photoCount > 0 ? (
         <Text variant="caption" style={{ color: colors.warning }}>
           Incluye {preview.photoCount} foto{preview.photoCount === 1 ? "" : "s"}. Las imágenes no se transfieren entre dispositivos; tendrás que volver a añadirlas.
@@ -531,22 +504,39 @@ function ImportPreviewCard({
   );
 }
 
-function FeatureList({ items, tone = "default" }: { items: string[]; tone?: "default" | "accent" }) {
+function SettingsRow({
+  icon,
+  title,
+  detail,
+  onPress,
+  testID,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  detail: string;
+  onPress: () => void;
+  testID?: string;
+}) {
   const { colors } = useThemeColors();
   return (
-    <View style={styles.features}>
-      {items.map((feature) => (
-        <View key={feature} style={styles.featureRow}>
-          <View
-            style={[
-              styles.dot,
-              { backgroundColor: tone === "accent" ? colors.accentDeep : colors.accent },
-            ]}
-          />
-          <Text>{feature}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [styles.settingsRow, pressed && styles.settingsRowPressed]}
+    >
+      <View style={styles.settingLeading}>
+        <View style={[styles.settingIcon, { backgroundColor: colors.accentMuted }]}>
+          <Ionicons name={icon} size={18} color={colors.accentDeep} />
         </View>
-      ))}
-    </View>
+        <View style={styles.toggleCopy}>
+          <Text variant="subtitle">{title}</Text>
+          <Text variant="caption">{detail}</Text>
+        </View>
+      </View>
+      <Ionicons name="chevron-forward" size={19} color={colors.muted} />
+    </Pressable>
   );
 }
 
@@ -559,29 +549,32 @@ const styles = StyleSheet.create({
   },
   toggleCopy: {
     flex: 1,
-    gap: spacing.sm,
+    gap: 2,
   },
+  settingsCard: { gap: spacing.md },
+  settingsRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", minHeight: 52 },
+  settingsRowPressed: { opacity: 0.66 },
+  settingLeading: { alignItems: "center", flex: 1, flexDirection: "row", gap: spacing.md, minWidth: 0 },
+  settingIcon: { alignItems: "center", borderRadius: 12, height: 38, justifyContent: "center", width: 38 },
+  divider: { height: StyleSheet.hairlineWidth },
+  appearanceRow: { gap: spacing.sm },
   planCard: {
     gap: spacing.md,
   },
+  planNudge: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: spacing.md,
+    justifyContent: "space-between",
+  },
+  planCopy: { flex: 1, gap: 2 },
+  planAction: { minHeight: 42, paddingHorizontal: spacing.md },
   themeRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  features: {
-    gap: spacing.sm,
-  },
-  featureRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  dot: {
-    borderRadius: 4,
-    height: 8,
-    width: 8,
-  },
+  themeChoice: { borderRadius: 999, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: 6 },
   importInput: {
     minHeight: 96,
     textAlignVertical: "top",
@@ -593,6 +586,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   photoNotice: {
+    gap: spacing.sm,
+  },
+  dataHub: {
     gap: spacing.sm,
   },
   steps: {

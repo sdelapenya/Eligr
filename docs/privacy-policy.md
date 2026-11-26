@@ -7,7 +7,7 @@ Eligr («la app») ayuda a comparar opciones de alquiler y tomar decisiones. Est
 ## Responsable
 
 **Sergio de la Peña**  
-Correo de contacto: sergiodelapenya1991@gmail.com  
+Correo de contacto: sdelapenya1991@gmail.com
 España
 
 ## Datos que usa la app
@@ -38,6 +38,6 @@ Publicaremos cambios en esta página. La fecha de «Última actualización» se 
 
 ## Contacto
 
-Para ejercer derechos o hacer preguntas sobre esta política: **sergiodelapenya1991@gmail.com**
+Para ejercer derechos o hacer preguntas sobre esta política: **sdelapenya1991@gmail.com**
 
-Versión publicada: https://sergio.sdelapenya.dev/eligr/privacy/
+URL prevista para publicación: https://sdelapenya.github.io/Eligr/privacy.html

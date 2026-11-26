@@ -1,0 +1,88 @@
+appId: com.sdelapenya.eligr
+---
+- runFlow:
+    file: ../subflows/boot.yaml
+- runFlow:
+    file: ../subflows/options-visible.yaml
+- tapOn:
+    id: "options-add-button"
+- extendedWaitUntil:
+    visible:
+      id: "intake-start-card"
+    timeout: 15000
+- tapOn:
+    id: "intake-guided-mode"
+- tapOn:
+    id: "intake-guided-title"
+- inputText: "Prueba guiada Maestro"
+- hideKeyboard
+- tapOn:
+    id: "intake-guided-location"
+- inputText: "Centro Madrid"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "intake-guided-basics-next"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "intake-guided-basics-next"
+- extendedWaitUntil:
+    visible:
+      id: "intake-guided-costs-card"
+    timeout: 15000
+- tapOn:
+    id: "intake-guided-price"
+- eraseText: 10
+- inputText: "700"
+- hideKeyboard
+- tapOn:
+    id: "intake-guided-bills"
+- eraseText: 10
+- inputText: "50"
+- hideKeyboard
+- tapOn:
+    id: "intake-guided-deposit"
+- eraseText: 10
+- inputText: "700"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "intake-guided-costs-next"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "750 €"
+- assertVisible: "1400 €"
+- tapOn:
+    id: "intake-guided-costs-next"
+- extendedWaitUntil:
+    visible:
+      id: "intake-guided-fit-card"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "intake-guided-fit-next"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "intake-guided-fit-next"
+- extendedWaitUntil:
+    visible:
+      id: "intake-guided-feel-card"
+    timeout: 15000
+- tapOn:
+    id: "intake-guided-not-visited"
+- tapOn:
+    id: "intake-guided-review-next"
+- extendedWaitUntil:
+    visible:
+      id: "intake-guided-review-card"
+    timeout: 15000
+- assertVisible: "Prueba guiada Maestro"
+- assertVisible: "750 €/mes"
+- assertVisible: "Todavía no visitado"
+- tapOn: "Volver"
+- extendedWaitUntil:
+    visible:
+      id: "options-screen"
+    timeout: 15000

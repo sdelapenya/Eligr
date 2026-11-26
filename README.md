@@ -17,7 +17,7 @@ El MVP funcional incluye:
 - checklist, notas y recordatorios de visita;
 - fotos, backup/importación, informe y compartir;
 - persistencia local con Zustand y AsyncStorage;
-- onboarding, tema claro/oscuro y límite free de cinco opciones activas.
+- onboarding, tema claro/oscuro y búsqueda sin límites artificiales de opciones activas.
 
 El proyecto está en estabilización para beta interna. Billing, backend y RevenueCat quedan fuera de la versión 0.1.0.
 
@@ -69,6 +69,6 @@ docs/                producto, operación y handoff
 - Package Android/iOS: `com.sdelapenya.eligr`
 - EAS produce AAB en el perfil `production`.
 - La firma y publicación están documentadas en `docs/PLAY-SIGNING.md`.
-- La política de privacidad publicada se configura en `app.json`.
+- La política de privacidad publicada se configura en `app.config.js`.
 
 Consulta `docs/HANDOFF.md` para el estado operativo vigente y `PROJECT_CONTEXT.md` para la visión original del producto.

@@ -117,7 +117,7 @@ function defaultAppMeta(): AppMeta {
     dismissedSampleBanner: isE2eMode,
     visitRemindersEnabled: true,
     chosenOptionId: null,
-    themeMode: "system",
+    themeMode: "light",
   };
 }
 
@@ -148,7 +148,7 @@ function normalizePersistedSlice(persisted: unknown): PersistedSlice {
       : (state.appMeta?.dismissedSampleBanner ?? (!hasStoredOptions || !isSampleDataIds(rentalOptions))),
     visitRemindersEnabled: state.appMeta?.visitRemindersEnabled ?? true,
     chosenOptionId,
-    themeMode: state.appMeta?.themeMode ?? "system",
+    themeMode: state.appMeta?.themeMode ?? "light",
   };
   return {
     search,
@@ -290,7 +290,7 @@ export const useEligrStore = create<EligrState>()(
             dismissedSampleBanner: false,
             visitRemindersEnabled: state.appMeta.visitRemindersEnabled,
             chosenOptionId: null,
-            themeMode: state.appMeta.themeMode ?? "system",
+            themeMode: state.appMeta.themeMode ?? "light",
           },
         })),
       startFreshSearch: () =>
@@ -302,7 +302,7 @@ export const useEligrStore = create<EligrState>()(
             dismissedSampleBanner: true,
             visitRemindersEnabled: state.appMeta.visitRemindersEnabled,
             chosenOptionId: null,
-            themeMode: state.appMeta.themeMode ?? "system",
+            themeMode: state.appMeta.themeMode ?? "light",
           },
         })),
       completeOnboarding: () =>
@@ -330,7 +330,7 @@ export const useEligrStore = create<EligrState>()(
             ? normalizeRentalOptions(mergeRentalOptions(existingOptions, importedOptions, search.id))
             : importedOptions;
 
-        const validation = validateBackupImport({ ...backup, rentalOptions: nextOptions }, search.isPremium);
+        const validation = validateBackupImport({ ...backup, rentalOptions: nextOptions }, true);
         if (validation === "limit_exceeded") return "limit_exceeded";
 
         const importedChosenId = resolveImportedChosenOptionId(
@@ -348,7 +348,7 @@ export const useEligrStore = create<EligrState>()(
             dismissedSampleBanner: true,
             visitRemindersEnabled: currentAppMeta.visitRemindersEnabled,
             chosenOptionId: importedChosenId,
-            themeMode: currentAppMeta.themeMode ?? "system",
+            themeMode: currentAppMeta.themeMode ?? "light",
           },
         });
         syncAllVisitReminders(nextOptions, currentAppMeta.visitRemindersEnabled).catch(() => undefined);

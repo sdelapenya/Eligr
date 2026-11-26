@@ -14,9 +14,11 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
 $pkg = Get-Content (Join-Path $ProjectRoot "package.json") -Raw | ConvertFrom-Json
-$appJson = Get-Content (Join-Path $ProjectRoot "app.json") -Raw | ConvertFrom-Json
 $appVersion = $pkg.version
-$versionCode = $appJson.expo.android.versionCode
+$versionCode = & node -e "const config = require('./app.config'); process.stdout.write(String(config.expo.android.versionCode));"
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($versionCode)) {
+  throw "No se pudo leer android.versionCode desde app.config.js"
+}
 Write-Host "Versión app: $appVersion (versionCode $versionCode)" -ForegroundColor DarkGray
 
 $SdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA "Android\Sdk" }

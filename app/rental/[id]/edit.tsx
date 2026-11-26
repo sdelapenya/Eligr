@@ -9,6 +9,7 @@ import { DEFAULT_COMMUTE_MINUTES, usesEstimatedCommute } from "@/domain/rental-c
 import { getVisitChecklistProgress } from "@/domain/visit-checklist";
 import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
+import { goBackOrOptions } from "@/utils/navigation";
 import { normalizeRouteId } from "@/utils/route";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -32,7 +33,7 @@ export default function EditRentalScreen() {
     if (!id || !option) return;
     updateRentalOption(id, normalizeFormValues(values));
     showToast("Cambios guardados. El ranking se actualiza.");
-    router.back();
+    goBackOrOptions();
   };
 
   if (!option) {
@@ -41,7 +42,7 @@ export default function EditRentalScreen() {
         <Card>
           <Text variant="subtitle">Opción no encontrada</Text>
           <Text>Puede que se haya eliminado o que el enlace esté desactualizado.</Text>
-          <Button label="Volver" icon="arrow-back-outline" onPress={() => router.back()} testID="rental-edit-back" />
+          <Button label="Volver a opciones" icon="arrow-back-outline" onPress={goBackOrOptions} testID="rental-edit-back" />
         </Card>
       </Screen>
     );
@@ -68,7 +69,7 @@ export default function EditRentalScreen() {
         label="Volver al detalle"
         variant="ghost"
         icon="arrow-back-outline"
-        onPress={() => router.back()}
+        onPress={goBackOrOptions}
         testID="rental-edit-back"
       />
 

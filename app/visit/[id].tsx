@@ -7,6 +7,7 @@ import { VisitDebriefWizard } from "@/components/VisitDebriefWizard";
 import { rentalTypeLabels } from "@/domain/labels";
 import { useEligrStore } from "@/store/useEligrStore";
 import { normalizeRouteId } from "@/utils/route";
+import { goBackOrOptions, openRentalDetail } from "@/utils/navigation";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Screen } from "@/ui/Screen";
@@ -72,14 +73,14 @@ export default function VisitDebriefScreen() {
         label="Volver"
         variant="ghost"
         icon="arrow-back-outline"
-        onPress={() => router.back()}
+        onPress={goBackOrOptions}
         testID="visit-debrief-back"
       />
       <Button
         label="Ver ficha del piso"
         variant="secondary"
         icon="open-outline"
-        onPress={() => router.push(`/rental/${option.id}`)}
+        onPress={() => openRentalDetail(option.id)}
         testID="visit-debrief-open-detail"
       />
 
@@ -94,7 +95,7 @@ export default function VisitDebriefScreen() {
 
       <VisitDebriefWizard
         option={option}
-        onCancel={() => router.back()}
+        onCancel={goBackOrOptions}
         onComplete={(payload) => {
           completeVisitDebrief(option.id, payload);
           onSaved();

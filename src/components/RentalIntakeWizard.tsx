@@ -1,5 +1,4 @@
 import * as ImagePicker from "expo-image-picker";
-import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, View } from "react-native";
 
@@ -27,22 +26,26 @@ type IntakeMode = "paste" | "screenshot" | "guided";
 type WizardStep = "start" | "paste" | "screenshot" | "confirm" | "basics" | "costs" | "fit" | "feel" | "review";
 
 type RentalIntakeWizardProps = {
-  defaultMonthlyPrice?: number;
-  expressPaste?: boolean;
   onSave: (values: RentalFormValues) => void;
 };
 
-const EXAMPLE_LISTING = `Habitación luminosa en Chamberí
-650 €/mes · gastos incluidos
-Chamberí, Madrid
-Amueblado · baño compartido`;
+function getReviewGuidance(parsed: ParsedListing | null) {
+  if (!parsed) return null;
+  if (parsed.confidence === "high") {
+    return { badge: "Datos esenciales detectados", tone: "good" as const, text: "Comprueba que el nombre, la zona y el precio coinciden con el anuncio antes de guardar." };
+  }
+  if (parsed.confidence === "partial") {
+    return { badge: "Revisión necesaria", tone: "warning" as const, text: "Completa los campos marcados para que esta opción pueda entrar en tu comparación." };
+  }
+  return { badge: "Pocos datos detectados", tone: "warning" as const, text: "Añade al menos nombre, zona y precio. Si tienes una captura más clara, puedes volver a analizarla." };
+}
 
 const rentalTypes: RentalType[] = ["room", "studio", "flat", "coliving", "other"];
 const bathrooms: BathroomType[] = ["private", "shared", "unknown"];
 
 const STEP_ORDER: Record<IntakeMode, WizardStep[]> = {
-  paste: ["start", "paste", "basics", "costs", "fit", "feel", "review"],
-  screenshot: ["start", "screenshot", "basics", "costs", "fit", "feel", "review"],
+  paste: ["start", "paste", "confirm"],
+  screenshot: ["start", "screenshot", "confirm"],
   guided: ["start", "basics", "costs", "fit", "feel", "review"],
 };
 
@@ -58,33 +61,33 @@ const STEP_LABELS: Record<WizardStep, string> = {
   review: "Revisar",
 };
 
-export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, onSave }: RentalIntakeWizardProps) {
+export function RentalIntakeWizard({ onSave }: RentalIntakeWizardProps) {
   const { colors } = useThemeColors();
   const styles = useWizardStyles();
   const [fullFlow, setFullFlow] = useState(false);
-  const [mode, setMode] = useState<IntakeMode | null>(expressPaste ? "paste" : null);
-  const [step, setStep] = useState<WizardStep>(expressPaste ? "paste" : "start");
+  const [mode, setMode] = useState<IntakeMode | null>(null);
+  const [step, setStep] = useState<WizardStep>("start");
   const [pasteText, setPasteText] = useState("");
-  const [pasteUrl, setPasteUrl] = useState("");
   const [parseMessage, setParseMessage] = useState<string | null>(null);
   const [lastParsed, setLastParsed] = useState<ParsedListing | null>(null);
   const [screenshotUri, setScreenshotUri] = useState<string | null>(null);
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [hasVisited, setHasVisited] = useState<boolean | null>(null);
   const ocrSupport = useMemo(() => getScreenshotOcrSupport(), []);
   const [form, setForm] = useState<RentalFormValues>(() => {
     const base = toFormValues();
-    if (defaultMonthlyPrice) {
-      base.monthlyPrice = defaultMonthlyPrice;
-      base.deposit = defaultMonthlyPrice;
-    }
+    // El presupuesto de la búsqueda no es el precio de un anuncio nuevo.
+    base.monthlyPrice = 0;
     return base;
   });
 
   const steps: WizardStep[] = useMemo(() => {
     if (!mode) return ["start"];
-    if (expressPaste && !fullFlow && mode === "paste") return ["paste", "confirm"];
+    if (fullFlow && (mode === "paste" || mode === "screenshot")) {
+      return ["start", mode, "confirm", "costs", "fit", "feel", "review"];
+    }
     return STEP_ORDER[mode];
-  }, [mode, expressPaste, fullFlow]);
+  }, [mode, fullFlow]);
   const stepIndex = Math.max(0, steps.indexOf(step));
   const progress = steps.length > 1 ? (stepIndex + 1) / steps.length : 0;
 
@@ -92,6 +95,7 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
     if (!parseMessage) return null;
     return parseMessage;
   }, [parseMessage]);
+  const reviewGuidance = useMemo(() => getReviewGuidance(lastParsed), [lastParsed]);
 
   const patch = (patchValues: Partial<RentalFormValues>) => setForm((current) => ({ ...current, ...patchValues }));
 
@@ -104,7 +108,7 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
   const goBack = () => {
     const idx = steps.indexOf(step);
     if (idx <= 0) {
-      if (step === "start" || (expressPaste && step === "paste")) return;
+      if (step === "start") return;
       setStep("start");
       setMode(null);
       setFullFlow(false);
@@ -137,7 +141,8 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       quality: 1,
-      allowsEditing: false,
+      allowsEditing: true,
+      legacy: true,
     });
 
     if (result.canceled || !result.assets[0]?.uri) return;
@@ -150,13 +155,21 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
     try {
       const ocr = await recognizeListingScreenshot(uri);
       setPasteText(ocr.text);
-      setParseMessage(`Leí ${ocr.lineCount} líneas de la captura. Revisa el texto y pulsa Analizar.`);
+      const parsed = parsePastedListingText(ocr.text);
+      setLastParsed(parsed);
+      setParseMessage(`Leí ${ocr.lineCount} líneas de la captura. ${parsed.message}`);
+      setForm(parsedListingToFormValues(parsed));
+      setStep("confirm");
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       if (code === "OCR_EMPTY") {
         showAlert(
           "Poco texto detectado",
-          "Prueba con otra captura más nítida (título y precio visibles) o pega el texto manualmente.",
+          "Prueba una captura recortada donde destaquen título, zona y precio. También puedes pegar el texto del anuncio.",
+          [
+            { text: "Pegar texto", onPress: () => startMode("paste") },
+            { text: "Probar otra captura", style: "cancel" },
+          ],
         );
       } else if (code.startsWith("OCR_UNAVAILABLE")) {
         showAlert("Captura no disponible", ocrUnavailableMessage(ocrSupport.available ? "device" : ocrSupport.reason));
@@ -170,23 +183,30 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
 
   const analyzePaste = () => {
     if (pasteText.trim().length < 8) {
-      showAlert("Pega más texto", "Copia título, precio o zona del anuncio para que podamos detectar datos.");
+      showAlert("Añade contenido", "Pega el texto del anuncio, escribe su enlace o elige una captura.");
       return;
     }
-    const parsed = parsePastedListingText(pasteText, pasteUrl);
+    const parsed = parsePastedListingText(pasteText);
     setLastParsed(parsed);
     setParseMessage(parsed.message);
     setForm(parsedListingToFormValues(parsed));
-    if (expressPaste && !fullFlow) {
-      setStep("confirm");
+    goNext();
+  };
+
+  const reanalyzeDetectedText = () => {
+    if (pasteText.trim().length < 8) {
+      showAlert("Falta texto", "Corrige o pega al menos una línea del anuncio antes de volver a analizar.");
       return;
     }
-    goNext();
+    const parsed = parsePastedListingText(pasteText);
+    setLastParsed(parsed);
+    setParseMessage(`Texto revisado. ${parsed.message}`);
+    setForm(parsedListingToFormValues(parsed));
   };
 
   const expandToFullFlow = () => {
     setFullFlow(true);
-    setStep("basics");
+    setStep("costs");
   };
 
   const saveExpress = () => {
@@ -213,7 +233,7 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
 
   const validateStep = (): boolean => {
     if ((step === "paste" || step === "screenshot") && pasteText.trim().length < 8) {
-      showAlert("Falta texto", "Necesitamos título, precio o zona del anuncio para detectar datos.");
+      showAlert("Falta contenido", "Añade texto, un enlace o una captura para analizar el anuncio.");
       return false;
     }
     if (step === "basics") {
@@ -268,25 +288,24 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
 
       {step === "start" ? (
         <Card testID="intake-start-card">
-          <Text variant="subtitle">¿Cómo quieres añadir esta opción?</Text>
-          <Text variant="caption">
-            Captura el anuncio en el portal, pega el texto o responde preguntas. El asistente te guía en menos de 2 minutos.
-          </Text>
+          <Text variant="subtitle">¿Cómo lo tienes?</Text>
+          <Text variant="caption">Elige la forma más rápida para ti. Te ayudaremos a completar solo lo que falte.</Text>
           <View style={styles.actions}>
             <Button
-              label="Pegar del anuncio"
+              label="Analizar captura"
+              icon="image-outline"
+              onPress={() => startMode("screenshot")}
+              disabled={!ocrSupport.available}
+              testID="intake-screenshot-mode"
+            />
+            <Button
+              label="Pegar texto o enlace"
               icon="clipboard-outline"
+              variant="secondary"
               onPress={() => startMode("paste")}
               testID="intake-paste-mode"
             />
-            <Button label="Preguntas guiadas" variant="secondary" icon="chatbubble-ellipses-outline" onPress={() => startMode("guided")} />
-            <Button
-              label="Captura de pantalla"
-              icon="image-outline"
-              variant="secondary"
-              onPress={() => startMode("screenshot")}
-              disabled={!ocrSupport.available}
-            />
+            <Button label="No lo tengo a mano" variant="secondary" icon="chatbubble-ellipses-outline" onPress={() => startMode("guided")} testID="intake-guided-mode" />
           </View>
           {!ocrSupport.available ? (
             <Text variant="caption" style={styles.hint}>
@@ -294,26 +313,19 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
             </Text>
           ) : (
             <Text variant="caption" style={styles.hint}>
-              La captura se procesa en tu móvil; no subimos la imagen a ningún servidor.
+              La captura se procesa en tu móvil.
             </Text>
           )}
-          <Pressable onPress={() => router.push("/rental/quick" as Href)} testID="intake-quick-link">
-            <Text variant="caption" style={styles.link}>
-              Solo título, precio y zona (rápido)
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => router.push("/rental/form" as Href)}>
-            <Text variant="caption" style={styles.link}>
-              Prefiero el formulario completo
-            </Text>
-          </Pressable>
         </Card>
       ) : null}
 
       {step === "screenshot" ? (
         <Card>
           <Text variant="subtitle">Importar desde captura</Text>
-          <Text variant="caption">1. Haz captura en Idealista, Fotocasa, Badi… 2. Vuelve aquí y elige la imagen. 3. Revisa el texto leído.</Text>
+          <Text variant="caption">Elige una captura donde se vean el precio y la zona. Podrás corregir lo detectado.</Text>
+          <Text variant="caption" style={styles.hint}>
+            Si la página es larga, puedes recortarla aquí para que destaquen título, zona y precio.
+          </Text>
           <View style={styles.privacyBadge}>
             <Text variant="caption" style={styles.privacyText}>
               Procesado en tu dispositivo
@@ -329,19 +341,9 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
             </View>
           ) : null}
           {detectedSummary ? <Text variant="caption">{detectedSummary}</Text> : null}
-          <Text variant="caption">Texto detectado (editable)</Text>
-          <TextInput
-            value={pasteText}
-            onChangeText={setPasteText}
-            placeholder="El texto aparecerá aquí tras elegir la captura…"
-            placeholderTextColor={colors.muted}
-            multiline
-            style={[styles.input, styles.multiline]}
-          />
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
-            <Button label="Elegir captura" variant="secondary" icon="images-outline" onPress={pickScreenshot} disabled={ocrLoading} />
-            <Button label="Analizar" icon="sparkles-outline" onPress={analyzePaste} disabled={ocrLoading} />
+            <Button label="Elegir y analizar" icon="images-outline" onPress={pickScreenshot} disabled={ocrLoading} testID="intake-pick-screenshot" />
           </View>
         </Card>
       ) : null}
@@ -349,43 +351,20 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
       {step === "paste" ? (
         <Card testID="intake-paste-card">
           <Text variant="subtitle">Pega el anuncio</Text>
-          <Text variant="caption">
-            {expressPaste
-              ? "Abre el portal, copia título + precio + zona y pégalo aquí. No hace falta ordenarlo."
-              : "Copia título, precio, zona y condiciones desde Idealista, Fotocasa, Badi, etc."}
-          </Text>
-          {expressPaste && !pasteText.trim() ? (
-            <Button
-              label="Probar con ejemplo"
-              variant="secondary"
-              icon="document-text-outline"
-              onPress={() => setPasteText(EXAMPLE_LISTING)}
-              testID="intake-paste-example"
-            />
-          ) : null}
-          <Text variant="caption">URL del anuncio (opcional)</Text>
-          <TextInput
-            value={pasteUrl}
-            onChangeText={setPasteUrl}
-            placeholder="https://..."
-            placeholderTextColor={colors.muted}
-            keyboardType="url"
-            autoCapitalize="none"
-            style={styles.input}
-            testID="intake-paste-url"
-          />
-          <Text variant="caption">Texto del anuncio</Text>
+          <Text variant="caption">Pega un enlace, el texto del anuncio o ambos. Buscaremos los datos importantes.</Text>
+          <Text variant="caption">Enlace o texto copiado</Text>
           <TextInput
             value={pasteText}
             onChangeText={setPasteText}
-            placeholder="Pega aquí lo que ves en el portal..."
+            placeholder="https://... o pega aquí el contenido del anuncio"
             placeholderTextColor={colors.muted}
+            autoCapitalize="none"
             multiline
             style={[styles.input, styles.multiline]}
             testID="intake-paste-text"
           />
           <View style={styles.row}>
-            {!expressPaste ? <Button label="Atrás" variant="secondary" onPress={goBack} /> : null}
+            <Button label="Atrás" variant="secondary" onPress={goBack} />
             <Button label="Analizar" icon="sparkles-outline" onPress={analyzePaste} testID="intake-paste-analyze" />
           </View>
         </Card>
@@ -393,8 +372,9 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
 
       {step === "confirm" ? (
         <Card testID="intake-confirm-card">
-          <Text variant="subtitle">¿Guardamos esta opción?</Text>
+          <Text variant="subtitle">Confirma lo importante</Text>
           {parseMessage ? <Text variant="caption">{parseMessage}</Text> : null}
+          {reviewGuidance ? <Badge label={reviewGuidance.badge} tone={reviewGuidance.tone} /> : null}
           {lastParsed?.detectedLabels.length ? (
             <View style={styles.detectedRow}>
               {lastParsed.detectedLabels.map((label) => (
@@ -402,54 +382,72 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
               ))}
             </View>
           ) : null}
-          <Field label="Título" value={form.title} onChange={(title) => patch({ title })} />
-          <Field label="Zona o barrio" value={form.locationLabel} onChange={(locationLabel) => patch({ locationLabel })} />
+          {lastParsed ? (
+            <View style={styles.detectedRow}>
+              {!lastParsed.title ? <Badge label="Falta nombre o dirección" tone="warning" /> : null}
+              {!lastParsed.locationLabel ? <Badge label="Falta zona" tone="warning" /> : null}
+              {!lastParsed.monthlyPrice ? <Badge label="Falta precio" tone="warning" /> : null}
+            </View>
+          ) : null}
+          {reviewGuidance ? <Text variant="caption">{reviewGuidance.text}</Text> : null}
+          <Field label="Nombre o dirección" value={form.title} onChange={(title) => patch({ title })} testID="intake-confirm-title" />
+          <Field label="Barrio o municipio" value={form.locationLabel} onChange={(locationLabel) => patch({ locationLabel })} testID="intake-confirm-location" />
           <View style={styles.twoCols}>
             <Field
               label="Alquiler €/mes"
-              value={String(form.monthlyPrice)}
+              value={form.monthlyPrice > 0 ? String(form.monthlyPrice) : ""}
               onChange={(raw) => patch({ monthlyPrice: Number(raw) || 0 })}
               keyboardType="numeric"
-            />
-            <Field
-              label="Fianza"
-              value={String(form.deposit)}
-              onChange={(raw) => patch({ deposit: Number(raw) || 0 })}
-              keyboardType="numeric"
+              testID="intake-confirm-price"
             />
           </View>
-          <Field
-            label="Trayecto (min, opcional)"
-            value={form.commuteMinutes === undefined ? "" : String(form.commuteMinutes)}
-            onChange={(raw) => {
-              if (raw === "") {
-                patch({ commuteMinutes: undefined });
-                return;
-              }
-              const value = Number(raw);
-              patch({ commuteMinutes: Number.isFinite(value) ? value : undefined });
-            }}
-            keyboardType="numeric"
-          />
-          <Text variant="caption">Valoración neutral hasta que la visites. Puedes afinar después en el detalle.</Text>
+          <Text variant="caption">Tipo de vivienda</Text>
+          <View style={styles.chips}>
+            {rentalTypes.map((type) => (
+              <Chip
+                key={type}
+                label={rentalTypeLabels[type]}
+                active={form.rentalType === type}
+                onPress={() => patch({ rentalType: type })}
+              />
+            ))}
+          </View>
+          {form.sourceUrl ? <ReviewLine label="Anuncio original" value={form.sourceUrl} /> : null}
+          {lastParsed?.address && lastParsed.address !== form.title ? <ReviewLine label="Dirección leída" value={lastParsed.address} /> : null}
+          {lastParsed?.size ? <ReviewLine label="Tamaño detectado" value={`${lastParsed.size} m²`} /> : null}
+          {lastParsed?.deposit ? <ReviewLine label="Fianza detectada" value={`${lastParsed.deposit} €`} /> : null}
+          {lastParsed?.agencyFee ? <ReviewLine label="Agencia detectada" value={`${lastParsed.agencyFee} €`} /> : null}
+          {lastParsed?.estimatedBills ? <ReviewLine label="Gastos detectados" value={`${lastParsed.estimatedBills} €/mes`} /> : null}
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
-            <Button label="Guardar opción" icon="save-outline" onPress={saveExpress} testID="intake-confirm-save" />
+            <Button label="Guardar ahora" icon="save-outline" onPress={saveExpress} testID="intake-confirm-save" />
           </View>
-          <Pressable onPress={expandToFullFlow}>
-            <Text variant="caption" style={styles.link}>
-              Completar todos los campos (tipo, gastos, valoración…)
-            </Text>
-          </Pressable>
+          <Button label="Añadir más detalles" variant="secondary" icon="arrow-forward-outline" onPress={expandToFullFlow} />
+          <Text variant="caption" style={styles.hint}>Continuarás solo con los datos que falten.</Text>
+          {mode === "screenshot" ? (
+            <View style={styles.reanalyzeBox}>
+              <Text variant="caption">¿El OCR cortó o confundió alguna palabra? Corrige el texto leído y vuelve a analizarlo.</Text>
+              <TextInput
+                value={pasteText}
+                onChangeText={setPasteText}
+                multiline
+                placeholder="Texto leído de la captura"
+                placeholderTextColor={colors.muted}
+                style={[styles.input, styles.multiline, styles.ocrText]}
+                testID="intake-ocr-text"
+              />
+              <Button label="Volver a analizar texto" variant="secondary" icon="refresh-outline" onPress={reanalyzeDetectedText} testID="intake-ocr-reanalyze" />
+            </View>
+          ) : null}
         </Card>
       ) : null}
 
       {step === "basics" ? (
-        <Card>
+        <Card testID="intake-guided-basics-card">
           <Text variant="subtitle">Identifica la opción</Text>
           {detectedSummary ? <Text variant="caption">{detectedSummary}</Text> : null}
-          <Field label="Título" value={form.title} onChange={(title) => patch({ title })} />
-          <Field label="Zona o barrio" value={form.locationLabel} onChange={(locationLabel) => patch({ locationLabel })} />
+          <Field label="Título" value={form.title} onChange={(title) => patch({ title })} testID="intake-guided-title" />
+          <Field label="Zona o barrio" value={form.locationLabel} onChange={(locationLabel) => patch({ locationLabel })} testID="intake-guided-location" />
           <Field label="URL (opcional)" value={form.sourceUrl ?? ""} onChange={(sourceUrl) => patch({ sourceUrl })} keyboardType="url" />
           <Text variant="caption">Tipo de vivienda</Text>
           <View style={styles.chips}>
@@ -464,21 +462,22 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
           </View>
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
-            <Button label="Siguiente" icon="arrow-forward-outline" onPress={handleNext} />
+            <Button label="Siguiente" icon="arrow-forward-outline" onPress={handleNext} testID="intake-guided-basics-next" />
           </View>
         </Card>
       ) : null}
 
       {step === "costs" ? (
-        <Card>
-          <Text variant="subtitle">Costes mensuales</Text>
-          <Text variant="caption">Usa el precio publicado. Si hay gastos aparte, indícalos abajo.</Text>
+        <Card testID="intake-guided-costs-card">
+          <Text variant="subtitle">Coste real</Text>
+          <Text variant="caption">Indica lo que sepas. Los importes desconocidos pueden quedarse a cero y revisarse después.</Text>
           <View style={styles.twoCols}>
             <Field
               label="Alquiler €/mes"
               value={String(form.monthlyPrice)}
               onChange={(raw) => patch({ monthlyPrice: Number(raw) || 0 })}
               keyboardType="numeric"
+              testID="intake-guided-price"
             />
             <Field
               label="Gastos estimados"
@@ -486,18 +485,21 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
               onChange={(raw) => patch({ estimatedBills: Number(raw) || 0 })}
               keyboardType="numeric"
               disabled={form.billsIncluded}
+              testID="intake-guided-bills"
             />
             <Field
               label="Fianza"
               value={String(form.deposit)}
               onChange={(raw) => patch({ deposit: Number(raw) || 0 })}
               keyboardType="numeric"
+              testID="intake-guided-deposit"
             />
             <Field
               label="Agencia"
               value={String(form.agencyFee)}
               onChange={(raw) => patch({ agencyFee: Number(raw) || 0 })}
               keyboardType="numeric"
+              testID="intake-guided-agency"
             />
           </View>
           <Toggle
@@ -505,15 +507,22 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
             value={form.billsIncluded}
             onChange={(billsIncluded) => patch({ billsIncluded, estimatedBills: billsIncluded ? 0 : form.estimatedBills || 80 })}
           />
+          <View style={styles.summaryBox}>
+            <ReviewLine
+              label="Coste mensual estimado"
+              value={`${form.monthlyPrice + (form.billsIncluded ? 0 : form.estimatedBills)} €`}
+            />
+            <ReviewLine label="Entrada estimada" value={`${form.monthlyPrice + form.deposit + form.agencyFee} €`} />
+          </View>
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
-            <Button label="Siguiente" icon="arrow-forward-outline" onPress={handleNext} />
+            <Button label="Siguiente" icon="arrow-forward-outline" onPress={handleNext} testID="intake-guided-costs-next" />
           </View>
         </Card>
       ) : null}
 
       {step === "fit" ? (
-        <Card>
+        <Card testID="intake-guided-fit-card">
           <Text variant="subtitle">Encaje con tu búsqueda</Text>
           <Text variant="caption">El trayecto al destino pesa mucho en el ranking. Si no lo sabes, déjalo vacío por ahora.</Text>
           <View style={styles.twoCols}>
@@ -559,44 +568,53 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
           </View>
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
-            <Button label="Siguiente" icon="arrow-forward-outline" onPress={handleNext} />
+            <Button label="Siguiente" icon="arrow-forward-outline" onPress={handleNext} testID="intake-guided-fit-next" />
           </View>
         </Card>
       ) : null}
 
       {step === "feel" ? (
-        <Card>
-          <Text variant="subtitle">Valoración rápida</Text>
-          <Text variant="caption">Si aún no la has visitado, deja «Medio» o pulsa «Sin visitar».</Text>
-          <RatingRow
-            label="Zona"
-            value={form.locationRating}
-            onPick={(level) => patch({ locationRating: quickRating(level) })}
-          />
-          <RatingRow
-            label="Calidad del piso"
-            value={form.roomQualityRating}
-            onPick={(level) => patch({ roomQualityRating: quickRating(level) })}
-          />
-          <RatingRow
-            label="Sensación personal"
-            value={form.personalFeelingRating}
-            onPick={(level) => patch({ personalFeelingRating: quickRating(level) })}
-          />
-          <Button
-            label="Sin visitar aún (neutral)"
-            variant="secondary"
-            onPress={() => patch({ locationRating: 7, roomQualityRating: 7, personalFeelingRating: 7 })}
-          />
+        <Card testID="intake-guided-feel-card">
+          <Text variant="subtitle">¿Ya lo has visitado?</Text>
+          <Text variant="caption">Solo pedimos una valoración personal cuando has visto la vivienda.</Text>
+          <View style={styles.chips}>
+            <Chip label="Todavía no" active={hasVisited === false} onPress={() => setHasVisited(false)} testID="intake-guided-not-visited" />
+            <Chip label="Sí, ya lo vi" active={hasVisited === true} onPress={() => setHasVisited(true)} />
+          </View>
+          {hasVisited ? (
+            <View style={styles.ratingGroup}>
+              <RatingRow
+                label="Zona"
+                value={form.locationRating}
+                onPick={(level) => patch({ locationRating: quickRating(level) })}
+              />
+              <RatingRow
+                label="Calidad del piso"
+                value={form.roomQualityRating}
+                onPick={(level) => patch({ roomQualityRating: quickRating(level) })}
+              />
+              <RatingRow
+                label="Sensación personal"
+                value={form.personalFeelingRating}
+                onPick={(level) => patch({ personalFeelingRating: quickRating(level) })}
+              />
+            </View>
+          ) : null}
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
-            <Button label="Revisar" icon="arrow-forward-outline" onPress={handleNext} />
+            <Button
+              label="Revisar"
+              icon="arrow-forward-outline"
+              onPress={handleNext}
+              disabled={hasVisited === null}
+              testID="intake-guided-review-next"
+            />
           </View>
         </Card>
       ) : null}
 
       {step === "review" ? (
-        <Card>
+        <Card testID="intake-guided-review-card">
           <Text variant="subtitle">Revisar y guardar</Text>
           <ReviewLine label="Título" value={form.title} />
           <ReviewLine label="Zona" value={form.locationLabel} />
@@ -607,7 +625,11 @@ export function RentalIntakeWizard({ defaultMonthlyPrice, expressPaste = false, 
             value={`${form.monthlyPrice + (form.billsIncluded ? 0 : form.estimatedBills)} €/mes`}
           />
           {form.commuteMinutes ? <ReviewLine label="Trayecto" value={`${form.commuteMinutes} min`} /> : null}
-          <ReviewLine label="Valoración" value={`${form.locationRating}/10 · ${form.roomQualityRating}/10 · ${form.personalFeelingRating}/10`} />
+          {hasVisited ? (
+            <ReviewLine label="Valoración" value={`${form.locationRating}/10 · ${form.roomQualityRating}/10 · ${form.personalFeelingRating}/10`} />
+          ) : (
+            <ReviewLine label="Visita" value="Todavía no visitado" />
+          )}
           <View style={styles.row}>
             <Button label="Atrás" variant="secondary" onPress={goBack} />
             <Button label="Guardar opción" icon="save-outline" onPress={save} />
@@ -624,12 +646,14 @@ function Field({
   onChange,
   keyboardType,
   disabled,
+  testID,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   keyboardType?: "default" | "numeric" | "url";
   disabled?: boolean;
+  testID?: string;
 }) {
   const { colors } = useThemeColors();
   const styles = useWizardStyles();
@@ -638,6 +662,7 @@ function Field({
     <View style={styles.field}>
       <Text variant="caption">{label}</Text>
       <TextInput
+        testID={testID}
         value={value}
         onChangeText={onChange}
         keyboardType={keyboardType}
@@ -649,11 +674,11 @@ function Field({
   );
 }
 
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+function Chip({ label, active, onPress, testID }: { label: string; active: boolean; onPress: () => void; testID?: string }) {
   const styles = useWizardStyles();
 
   return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
+    <Pressable testID={testID} onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
       <Text variant="caption" style={active ? styles.chipTextActive : undefined}>
         {label}
       </Text>
@@ -718,6 +743,9 @@ function createWizardStyles(colors: ColorPalette) {
   return StyleSheet.create({
   wrap: {
     gap: spacing.lg,
+    // Deja recorrido de scroll al final del asistente en dispositivos con
+    // barra de gestos, para que las acciones no queden recortadas.
+    paddingBottom: spacing.xxl,
   },
   progress: {
     gap: spacing.xs,
@@ -735,11 +763,6 @@ function createWizardStyles(colors: ColorPalette) {
   actions: {
     gap: spacing.sm,
     marginTop: spacing.md,
-  },
-  link: {
-    color: colors.accent,
-    marginTop: spacing.md,
-    textAlign: "center",
   },
   hint: {
     marginTop: spacing.md,
@@ -852,6 +875,15 @@ function createWizardStyles(colors: ColorPalette) {
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
+  ratingGroup: {
+    gap: spacing.sm,
+  },
+  summaryBox: {
+    backgroundColor: colors.inkSoft,
+    borderRadius: radius.sm,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+  },
   ratingLabel: {
     fontWeight: "600",
   },
@@ -863,6 +895,17 @@ function createWizardStyles(colors: ColorPalette) {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
+  },
+  reanalyzeBox: {
+    backgroundColor: colors.inkSoft,
+    borderRadius: radius.sm,
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    padding: spacing.md,
+  },
+  ocrText: {
+    backgroundColor: colors.surface,
+    minHeight: 110,
   },
   });
 }

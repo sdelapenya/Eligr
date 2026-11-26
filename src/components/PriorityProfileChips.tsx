@@ -20,7 +20,7 @@ export function PriorityProfileChips({ value, onChange, compact = false }: Prior
   return (
     <View style={styles.wrap}>
       {!compact ? <Text variant="caption">Plantilla de prioridades</Text> : null}
-      <View style={styles.row}>
+      <View style={styles.grid}>
         {priorityProfiles.map((profile) => {
           const selected = value === profile.id;
           return (
@@ -30,13 +30,20 @@ export function PriorityProfileChips({ value, onChange, compact = false }: Prior
               accessibilityState={{ selected }}
               accessibilityLabel={`${profile.label}. ${profile.description}`}
               onPress={() => onChange(profile.id)}
-              style={[styles.chip, selected && styles.chipSelected]}
+              style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.chipPressed]}
               testID={`priority-profile-${profile.id}`}
             >
-              <Ionicons name={profile.icon} size={16} color={selected ? colors.accentDeep : colors.muted} />
-              <Text variant="caption" style={selected ? styles.chipLabelSelected : styles.chipLabel}>
-                {profile.label}
-              </Text>
+              <View style={[styles.iconTile, { backgroundColor: selected ? colors.accentSoft : colors.surfaceMuted }]}>
+                <Ionicons name={profile.icon} size={18} color={selected ? colors.accentDeep : colors.muted} />
+              </View>
+              <View style={styles.chipCopy}>
+                <Text variant="caption" style={selected ? styles.chipLabelSelected : styles.chipLabel}>
+                  {profile.label}
+                </Text>
+                <Text variant="caption" numberOfLines={1} style={styles.chipDetail}>
+                  {profile.id === "balanced" ? "Un buen punto de partida" : profile.description}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
@@ -55,7 +62,7 @@ function createStyles(colors: ColorPalette) {
     wrap: {
       gap: spacing.sm,
     },
-    row: {
+    grid: {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: spacing.sm,
@@ -68,14 +75,25 @@ function createStyles(colors: ColorPalette) {
       borderWidth: StyleSheet.hairlineWidth,
       flexDirection: "row",
       gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
+      minHeight: 64,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      width: "48%",
     },
     chipSelected: {
       backgroundColor: colors.accentMuted,
       borderColor: colors.accent,
       borderWidth: 1,
     },
+    chipPressed: { opacity: 0.72 },
+    iconTile: {
+      alignItems: "center",
+      borderRadius: radius.sm,
+      height: 34,
+      justifyContent: "center",
+      width: 34,
+    },
+    chipCopy: { flex: 1, gap: 1, minWidth: 0 },
     chipLabel: {
       color: colors.textSecondary,
     },
@@ -83,6 +101,7 @@ function createStyles(colors: ColorPalette) {
       color: colors.accentDeep,
       fontWeight: "700",
     },
+    chipDetail: { color: colors.muted, fontSize: 10, lineHeight: 13 },
     hint: {
       color: colors.muted,
     },

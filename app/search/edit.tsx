@@ -5,6 +5,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { SearchForm, SearchFormValues } from "@/components/SearchForm";
 import { useEligrStore } from "@/store/useEligrStore";
 import { showToast } from "@/store/toastStore";
+import { goBackOrOptions } from "@/utils/navigation";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Screen } from "@/ui/Screen";
@@ -25,7 +26,7 @@ export default function EditSearchScreen() {
   const save = (values: SearchFormValues) => {
     updateSearch(values);
     showToast("Búsqueda guardada");
-    router.back();
+    goBackOrOptions();
   };
 
   return (
@@ -39,7 +40,7 @@ export default function EditSearchScreen() {
         label="Volver"
         variant="ghost"
         icon="arrow-back-outline"
-        onPress={() => router.back()}
+        onPress={goBackOrOptions}
         testID="search-edit-back"
       />
       {showSetupHint ? (
@@ -80,7 +81,7 @@ export default function EditSearchScreen() {
               label="Revisar prioridades"
               variant="secondary"
               icon="options-outline"
-              onPress={() => router.push("/priorities")}
+              onPress={() => router.push({ pathname: "/priorities", params: { from: "search-edit" } })}
               testID="search-go-priorities"
             />
           )}

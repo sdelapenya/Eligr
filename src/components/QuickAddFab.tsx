@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { shadows, spacing } from "@/ui/theme";
 import { useThemeColors } from "@/ui/theme-context";
+import { Text } from "@/ui/Text";
 
 type QuickAddFabProps = {
   onPress: () => void;
@@ -25,11 +26,13 @@ export function QuickAddFab({ onPress, disabled, testID = "quick-add-fab" }: Qui
           backgroundColor: colors.accentDeep,
           borderRadius: 999,
           bottom: TAB_BAR_CLEARANCE + insets.bottom,
-          height: 56,
+          flexDirection: "row",
+          gap: spacing.sm,
+          height: 54,
           justifyContent: "center",
           position: "absolute",
           right: spacing.lg,
-          width: 56,
+          paddingHorizontal: spacing.lg,
           ...shadows.cardLifted,
         },
         pressed: {
@@ -46,14 +49,15 @@ export function QuickAddFab({ onPress, disabled, testID = "quick-add-fab" }: Qui
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Añadir rápido"
-      accessibilityHint="Abre el formulario rápido para guardar un alquiler"
+      accessibilityLabel="Añadir anuncio"
+      accessibilityHint="Abre el asistente para añadir un alquiler"
       disabled={disabled}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [styles.fab, pressed && !disabled && styles.pressed, disabled && styles.disabled]}
     >
-      <Ionicons name="flash" size={26} color={colors.surface} />
+      <Ionicons name="add" size={23} color={colors.surface} />
+      <Text variant="subtitle" style={{ color: colors.surface }}>Añadir anuncio</Text>
     </Pressable>
   );
 }

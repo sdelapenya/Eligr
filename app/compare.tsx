@@ -30,6 +30,7 @@ import { rankRentals } from "@/domain/scoring";
 
 import { useEligrStore } from "@/store/useEligrStore";
 import { shareContent } from "@/utils/share-content";
+import { goBackOrOptions, goToMainRoute, openRentalDetail } from "@/utils/navigation";
 
 import { Button } from "@/ui/Button";
 
@@ -150,7 +151,7 @@ export default function CompareScreen() {
           title="Dos opciones, tradeoffs claros."
           description="Enfrenta precio, trayecto y avisos de cada piso según tus prioridades."
         />
-        <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={() => router.back()} testID="compare-back-button" />
+        <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={goBackOrOptions} testID="compare-back-button" />
         <EmptyState
           icon="git-compare-outline"
           title="Aún no hay opciones activas"
@@ -180,7 +181,7 @@ export default function CompareScreen() {
           title="1 de 2 para comparar"
           description={`Tienes «${sole.title}». Añade otra opción para ver tradeoffs lado a lado.`}
         />
-        <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={() => router.back()} testID="compare-back-button" />
+        <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={goBackOrOptions} testID="compare-back-button" />
         <Card variant="accent" style={styles.nudge} testID="compare-add-second-nudge">
           <Text variant="subtitle">Falta una opción</Text>
           <Text>Pega otro anuncio y podrás enfrentar precio, trayecto y avisos de cada piso.</Text>
@@ -192,7 +193,7 @@ export default function CompareScreen() {
         <Card variant="muted" style={styles.nudge}>
           <Text variant="subtitle">Mientras tanto</Text>
           <Text>El ranking orientativo ya muestra pros, contras y avisos de tu opción según tus prioridades.</Text>
-          <Button label="Ver ranking" icon="podium-outline" onPress={() => router.push("/ranking")} />
+          <Button label="Ver ranking" icon="podium-outline" onPress={() => goToMainRoute("/ranking")} />
         </Card>
       </Screen>
     );
@@ -214,7 +215,7 @@ export default function CompareScreen() {
 
       />
 
-      <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={() => router.back()} testID="compare-back-button" />
+      <Button label="Volver" variant="ghost" icon="arrow-back-outline" onPress={goBackOrOptions} testID="compare-back-button" />
 
       <CompareOptionPicker
 
@@ -286,7 +287,7 @@ export default function CompareScreen() {
             <Text variant="subtitle">Tradeoffs listos</Text>
             <Text>Revisa precio, trayecto y avisos. Comparte el resumen o vuelve al ranking con las notas actualizadas.</Text>
             <View style={styles.nudgeActions}>
-              <Button label="Ver ranking" variant="secondary" icon="podium-outline" onPress={() => router.push("/ranking")} />
+              <Button label="Ver ranking" variant="secondary" icon="podium-outline" onPress={() => goToMainRoute("/ranking")} />
               {chosenOptionId ? (
                 <Button label="Resumen decisión" variant="secondary" icon="heart-outline" onPress={() => router.push("/decision")} />
               ) : null}
@@ -317,9 +318,7 @@ export default function CompareScreen() {
                       : "Ver detalle A"
                 }
                 icon="heart-outline"
-                onPress={() =>
-                  router.push(`/rental/${comparison.winner === "b" ? optionB.id : optionA.id}`)
-                }
+                onPress={() => openRentalDetail(comparison.winner === "b" ? optionB.id : optionA.id)}
                 testID="compare-go-winner"
               />
             </Card>
@@ -333,13 +332,13 @@ export default function CompareScreen() {
 
         {optionA ? (
 
-          <Button label="Ver detalle A" variant="secondary" icon="open-outline" onPress={() => router.push(`/rental/${optionA.id}`)} />
+          <Button label="Ver detalle A" variant="secondary" icon="open-outline" onPress={() => openRentalDetail(optionA.id)} />
 
         ) : null}
 
         {optionB ? (
 
-          <Button label="Ver detalle B" variant="secondary" icon="open-outline" onPress={() => router.push(`/rental/${optionB.id}`)} />
+          <Button label="Ver detalle B" variant="secondary" icon="open-outline" onPress={() => openRentalDetail(optionB.id)} />
 
         ) : null}
 

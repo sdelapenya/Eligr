@@ -1,0 +1,24 @@
+appId: com.sdelapenya.eligr
+---
+- runFlow:
+    file: ../subflows/boot.yaml
+- runFlow:
+    file: ../subflows/options-visible.yaml
+- tapOn:
+    id: "options-add-button"
+- extendedWaitUntil:
+    visible:
+      id: "intake-start-card"
+    timeout: 15000
+- tapOn:
+    id: "intake-screenshot-mode"
+- extendedWaitUntil:
+    visible:
+      id: "intake-pick-screenshot"
+    timeout: 15000
+- assertVisible: "Procesado en tu dispositivo"
+- tapOn: "Volver"
+- extendedWaitUntil:
+    visible:
+      id: "options-screen"
+    timeout: 15000

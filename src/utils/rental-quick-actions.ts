@@ -2,8 +2,8 @@ import { router } from "expo-router";
 
 import { isDiscarded } from "@/domain/filters";
 import { RentalOption, RentalStatus } from "@/domain/types";
-import { FREE_TIER_LIMITS } from "@/store/useEligrStore";
 import { showAlert } from "@/utils/alert";
+import { openRentalDetail } from "@/utils/navigation";
 
 type QuickActionHandlers = {
   setStatus: (id: string, status: RentalStatus) => boolean;
@@ -16,14 +16,11 @@ export function showRentalQuickActions(option: RentalOption, handlers: QuickActi
   const applyStatus = (status: RentalStatus, label: string) => {
     const ok = setStatus(option.id, status);
     if (ok) return;
-    showAlert(
-      "Límite alcanzado",
-      `No puedes reactivar «${label}». El plan free permite ${FREE_TIER_LIMITS.rentalOptions} opciones activas.`,
-    );
+    showAlert("No se pudo actualizar", `No se ha podido cambiar el estado de «${label}». Inténtalo de nuevo.`);
   };
 
   showAlert(option.title, "Acción rápida", [
-    { text: "Ver detalle", onPress: () => router.push(`/rental/${option.id}`) },
+    { text: "Ver detalle", onPress: () => openRentalDetail(option.id) },
     { text: "Editar", onPress: () => router.push(`/rental/${option.id}/edit`) },
     ...(discarded
       ? [{ text: "Reactivar", onPress: () => applyStatus("new", option.title) }]

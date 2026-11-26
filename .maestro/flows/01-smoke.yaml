@@ -7,7 +7,24 @@ appId: com.sdelapenya.eligr
 - assertVisible:
     id: "rental-card-rental-1"
 - tapOn:
-    id: "tab-ranking"
+    id: "tab-compare"
+- extendedWaitUntil:
+    visible:
+      id: "ranking-screen"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "ranking-go-priorities"
+    direction: DOWN
+    timeout: 60000
+    centerElement: true
+- tapOn:
+    id: "ranking-go-priorities"
+- extendedWaitUntil:
+    visible:
+      id: "priorities-screen"
+    timeout: 30000
+- back
 - extendedWaitUntil:
     visible:
       id: "ranking-screen"
@@ -20,18 +37,12 @@ appId: com.sdelapenya.eligr
     timeout: 30000
 - scrollUntilVisible:
     element:
-      id: "premium-toggle-button"
+      id: "premium-feedback-link"
     direction: DOWN
     timeout: 60000
     centerElement: true
 - assertVisible:
-    id: "premium-toggle-button"
-- tapOn:
-    id: "tab-priorities"
-- extendedWaitUntil:
-    visible:
-      id: "priorities-screen"
-    timeout: 30000
+    id: "premium-feedback-link"
 - tapOn:
     id: "tab-options"
 - runFlow:

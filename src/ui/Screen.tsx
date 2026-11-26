@@ -1,6 +1,6 @@
 import { PropsWithChildren, useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { spacing } from "./theme";
 import { useThemeColors } from "./theme-context";
@@ -12,7 +12,6 @@ type ScreenProps = PropsWithChildren<{
 }>;
 
 export function Screen({ children, scroll = true, footer, testID }: ScreenProps) {
-  const insets = useSafeAreaInsets();
   const { colors } = useThemeColors();
   const styles = useMemo(
     () =>
@@ -25,8 +24,10 @@ export function Screen({ children, scroll = true, footer, testID }: ScreenProps)
         footer: {
           borderTopColor: colors.borderLight,
           borderTopWidth: StyleSheet.hairlineWidth,
-          padding: spacing.lg,
           backgroundColor: colors.tabBar,
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+          paddingBottom: spacing.sm,
         },
       }),
     [colors],
@@ -59,7 +60,7 @@ export function Screen({ children, scroll = true, footer, testID }: ScreenProps)
       ) : (
         <View style={styles.static}>{content}</View>
       )}
-      {footer ? <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>{footer}</View> : null}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </SafeAreaView>
   );
 }

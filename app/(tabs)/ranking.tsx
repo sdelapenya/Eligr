@@ -6,12 +6,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { ChosenOptionCard } from "@/components/ChosenOptionCard";
 import { AnimatedRankingRow } from "@/components/AnimatedRankingRow";
 import { EmptyState } from "@/components/EmptyState";
-import { RankingShareCard } from "@/components/RankingShareCard";
 import { RentalCard } from "@/components/RentalCard";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SectionHeader } from "@/components/SectionHeader";
 import { getActiveOptions, getScoringPool } from "@/domain/filters";
-import { priorityLabels } from "@/domain/labels";
 import { getQuickPickAccent, getQuickPickIcon, getQuickPickSubtitle, QuickPickKind } from "@/domain/quick-picks";
 import { effectiveCommuteMinutes, getMonthlyTotal } from "@/domain/rental-costs";
 import { getScoreContext } from "@/domain/score-context";
@@ -24,8 +22,8 @@ import { showAlert } from "@/utils/alert";
 import { shareCollaborationPack } from "@/utils/share-collaboration";
 import { shareContent } from "@/utils/share-content";
 import { shareHtmlReport } from "@/utils/share-report";
-import { shareViewCapture } from "@/utils/share-view-image";
 import { configureRankingLayoutAnimation, rankingOrderKey } from "@/utils/list-layout-animation";
+import { openRentalDetail } from "@/utils/navigation";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -56,8 +54,6 @@ export default function RankingScreen() {
   );
   const best = ranking[0];
   const discardedCount = rentalOptions.length - activeOptions.length;
-  const shareCardRef = useRef<View>(null);
-  const shareLimit = search.isPremium ? ranking.length : 3;
   const rankingOrder = useMemo(() => rankingOrderKey(ranking), [ranking]);
   const prevRankingOrder = useRef(rankingOrder);
 
@@ -101,15 +97,13 @@ export default function RankingScreen() {
 
   const shareSummary = async () => {
     if (!ranking.length) return;
-    const limit = search.isPremium ? ranking.length : 3;
-    await shareContent({ message: buildRankingShareSummary(search, ranking, limit) });
+    await shareContent({ message: buildRankingShareSummary(search, ranking, ranking.length) });
   };
 
   const openShareMenu = () => {
     showAlert("Compartir ranking", "Elige cómo quieres compartirlo.", [
       { text: "Cancelar", style: "cancel" },
       { text: "Resumen (texto)", onPress: () => void shareSummary() },
-      { text: "Imagen top", onPress: () => void shareImage() },
       { text: "Informe HTML", onPress: () => void exportReport() },
       { text: "Invitar a comparar", onPress: () => void inviteToCompare() },
     ]);
@@ -117,23 +111,12 @@ export default function RankingScreen() {
 
   const exportReport = async () => {
     if (!ranking.length) return;
-    const limit = search.isPremium ? ranking.length : 3;
-    const html = buildRankingReportHtml(search, ranking.slice(0, limit));
+    const html = buildRankingReportHtml(search, ranking);
     const result = await shareHtmlReport(html, "eligr-ranking");
     if (result === "unavailable") {
       showAlert("No disponible", "Tu dispositivo no permite compartir el informe. Prueba en un build de desarrollo.");
     } else if (result === "error") {
       showAlert("Error", "No se pudo exportar el informe. Inténtalo de nuevo.");
-    }
-  };
-
-  const shareImage = async () => {
-    if (!ranking.length) return;
-    const result = await shareViewCapture(shareCardRef, "Top Eligr");
-    if (result === "unavailable") {
-      showAlert("No disponible", "Compartir imagen no está disponible aquí. Usa captura de pantalla o comparte texto.");
-    } else if (result === "error") {
-      showAlert("Error", "No se pudo generar la imagen. Inténtalo de nuevo.");
     }
   };
 
@@ -146,9 +129,11 @@ export default function RankingScreen() {
   return (
     <Screen testID="ranking-screen">
       <ScreenHeader
-        eyebrow="Ranking explicado"
-        title="La mejor opción depende de tus prioridades."
-        description={discardedCount > 0 ? `${discardedCount} descartada${discardedCount === 1 ? "" : "s"} fuera del ranking activo.` : undefined}
+        eyebrow="COMPARAR"
+        title={ranking.length === 0 ? "Tu comparación empieza aquí" : ranking.length === 1 ? "Añade una segunda opción" : "Tu comparación"}
+        description={ranking.length > 1
+          ? `${ranking.length} opciones activas${discardedCount > 0 ? ` · ${discardedCount} descartada${discardedCount === 1 ? "" : "s"}` : ""}`
+          : "Eligr ordena tus opciones según lo que más te importa."}
       />
 
       {chosenOption ? <ChosenOptionCard option={chosenOption} compact /> : null}
@@ -180,130 +165,9 @@ export default function RankingScreen() {
               onPress={() => router.push("/rental/new")}
               testID="ranking-add-second"
             />
-            <Button
-              label="Rápido"
-              variant="secondary"
-              icon="flash-outline"
-              onPress={() => router.push("/rental/quick")}
-              testID="ranking-quick-add"
-            />
           </View>
         </Card>
       ) : null}
-
-      {activeOptions.length >= 2 ? (
-        <Card variant="muted" testID="ranking-relative-score-hint">
-          <Text variant="caption">
-            Las puntuaciones son relativas a tus opciones activas: al añadir o quitar una, el orden puede cambiar.
-            Completa trayecto, fianza y contrato para que el ranking sea más fiable.
-          </Text>
-        </Card>
-      ) : null}
-
-      {activeOptions.length === 2 ? (
-        <Card variant="accent" style={styles.twoOptionNudge} testID="ranking-compare-nudge">
-          <Text variant="subtitle">Dos opciones, ranking fiable</Text>
-          <Text>Compara tradeoffs lado a lado o comparte el top con quien decida contigo.</Text>
-          <View style={styles.singleOptionActions}>
-            <Button
-              label="Comparar dos"
-              icon="git-compare-outline"
-              onPress={() =>
-                router.push({
-                  pathname: "/compare",
-                  params: { a: ranking[0]?.option.id, b: ranking[1]?.option.id },
-                })
-              }
-              testID="ranking-go-compare"
-            />
-            <Button
-              label="Compartir top"
-              variant="secondary"
-              icon="share-outline"
-              onPress={shareSummary}
-              testID="ranking-nudge-share"
-            />
-          </View>
-        </Card>
-      ) : null}
-
-      {activeOptions.length >= 3 && !chosenOption ? (
-        <Card variant="accent" style={styles.chooseNudge} testID="ranking-choose-nudge">
-          <Text variant="subtitle">¿Ya tienes favorita?</Text>
-          <Text>
-            Visita los mejores del ranking y marca «Esta es mi elección» en el detalle para generar un resumen
-            compartible.
-          </Text>
-          <View style={styles.singleOptionActions}>
-            {best ? (
-              <Button
-                label="Ver detalle del top"
-                icon="open-outline"
-                onPress={() => router.push(`/rental/${best.option.id}`)}
-                testID="ranking-view-top"
-              />
-            ) : null}
-            <Button
-              label="Registrar visita"
-              variant="secondary"
-              icon="walk-outline"
-              onPress={() => router.push("/visit")}
-              testID="ranking-go-visit"
-            />
-          </View>
-        </Card>
-      ) : null}
-
-      {ranking.length >= 2 ? (
-        <Card variant="muted" style={styles.prioritiesHint} testID="ranking-priorities-nudge">
-          <Text variant="subtitle">¿El orden no encaja?</Text>
-          <Text variant="caption">
-            Ajusta los pesos en Prioridades y el ranking se recalcula con pros, contras y avisos explicados.
-          </Text>
-          <Button
-            label="Ajustar prioridades"
-            variant="secondary"
-            icon="options-outline"
-            onPress={() => router.push("/priorities")}
-            testID="ranking-go-priorities"
-          />
-        </Card>
-      ) : null}
-
-      {ranking.length > 0 ? (
-        <>
-          <RankingShareCard ref={shareCardRef} search={search} ranking={ranking} limit={shareLimit} />
-          <Text variant="caption" style={{ color: colors.muted, textAlign: "center" }}>
-            Comparte la imagen del top 3 a WhatsApp o Stories, o usa el resumen en texto.
-          </Text>
-        </>
-      ) : null}
-
-      <View style={styles.actions}>
-        {ranking.length >= 2 ? (
-          <Button
-            label="Comparar dos"
-            variant="secondary"
-            icon="git-compare-outline"
-            onPress={() =>
-              router.push({
-                pathname: "/compare",
-                params: { a: ranking[0]?.option.id, b: ranking[1]?.option.id },
-              })
-            }
-            testID="ranking-compare-button"
-          />
-        ) : null}
-        {ranking.length > 0 ? (
-          <Button
-            label="Compartir"
-            variant="secondary"
-            icon="share-outline"
-            onPress={openShareMenu}
-            testID="ranking-share-button"
-          />
-        ) : null}
-      </View>
 
       {best ? (
         <>
@@ -311,7 +175,7 @@ export default function RankingScreen() {
             <View style={styles.row}>
               <View style={styles.recommendationTitle}>
                 <Text variant="label">Recomendación</Text>
-                <Text variant="subtitle">Mejor opción ahora</Text>
+                <Text variant="subtitle">La que mejor encaja ahora</Text>
               </View>
               <View style={styles.badgeRow}>
                 {best.score.orientative ? <Badge label="Orientativo" tone="neutral" /> : null}
@@ -324,26 +188,24 @@ export default function RankingScreen() {
             <Text>{best.score.explanation}</Text>
             <View style={styles.singleOptionActions}>
               <Button
-                label="Ver detalle"
+                label="Ver detalles"
                 icon="open-outline"
-                onPress={() => router.push(`/rental/${best.option.id}`)}
+                onPress={() => openRentalDetail(best.option.id)}
                 testID="ranking-top-detail"
               />
-              {chosenOptionId === best.option.id ? (
-                <Button
-                  label="Resumen de decisión"
-                  variant="secondary"
-                  icon="document-text-outline"
-                  onPress={() => router.push("/decision")}
-                  testID="ranking-go-decision"
-                />
-              ) : null}
+              <Button
+                label="Ajustar criterios"
+                variant="secondary"
+                icon="options-outline"
+                onPress={() => router.push({ pathname: "/priorities", params: { from: "ranking" } })}
+                testID="ranking-go-priorities"
+              />
             </View>
           </Card>
 
           {quickPicks.length > 1 ? (
             <View style={styles.quickGrid}>
-              {quickPicks.map(({ title, kind, item }) => (
+              {quickPicks.slice(0, 2).map(({ title, kind, item }) => (
                 <QuickPick
                   key={title}
                   kind={kind}
@@ -351,7 +213,7 @@ export default function RankingScreen() {
                   title={title}
                   subtitle={getQuickPickSubtitle(kind, item)}
                   value={item.option.title}
-                  onPress={() => router.push(`/rental/${item.option.id}`)}
+                  onPress={() => openRentalDetail(item.option.id)}
                 />
               ))}
             </View>
@@ -359,10 +221,7 @@ export default function RankingScreen() {
 
           <SectionHeader
             title="Ranking activo"
-            detail={`Pesos fuertes: ${Object.entries(search.priorities)
-              .filter(([, value]) => value >= 8)
-              .map(([key]) => priorityLabels[key as keyof typeof priorityLabels])
-              .join(", ") || "ninguno marcado"}`}
+            detail="El orden se adapta a tus criterios."
           />
 
           <View style={styles.list}>
@@ -378,13 +237,35 @@ export default function RankingScreen() {
               </AnimatedRankingRow>
             ))}
           </View>
+          <View style={styles.actions}>
+            {ranking.length >= 2 ? (
+              <Button
+                label="Comparar dos"
+                variant="secondary"
+                icon="git-compare-outline"
+                onPress={() =>
+                  router.push({
+                    pathname: "/compare",
+                    params: { a: ranking[0]?.option.id, b: ranking[1]?.option.id },
+                  })
+                }
+                testID="ranking-compare-button"
+              />
+            ) : null}
+            <Button
+              label="Compartir comparación"
+              variant="ghost"
+              icon="share-outline"
+              onPress={openShareMenu}
+              testID="ranking-share-button"
+            />
+          </View>
         </>
       ) : (
         <EmptyState
           icon="podium-outline"
           title="Aún no hay opciones activas"
-          body="Pega un anuncio o añade alquileres. Con dos opciones activas el ranking ya tiene sentido."
-          steps={["Pega o añade un anuncio", "Añade una segunda opción", "Revisa pros, contras y avisos aquí"]}
+          body="Añade dos anuncios para ver qué encaja mejor con tus criterios."
           testID="ranking-empty"
           actions={[
             {
@@ -392,13 +273,6 @@ export default function RankingScreen() {
               onPress: () => router.push("/rental/new"),
               icon: "clipboard-outline",
               testID: "ranking-empty-paste",
-            },
-            {
-              label: "Añadir rápido",
-              onPress: () => router.push("/rental/quick"),
-              variant: "secondary",
-              icon: "flash-outline",
-              testID: "ranking-empty-quick",
             },
           ]}
         />
@@ -442,15 +316,6 @@ function QuickPick({
 }
 
 const styles = StyleSheet.create({
-  chooseNudge: {
-    gap: spacing.sm,
-  },
-  prioritiesHint: {
-    gap: spacing.sm,
-  },
-  twoOptionNudge: {
-    gap: spacing.sm,
-  },
   singleOptionCard: {
     gap: spacing.sm,
   },

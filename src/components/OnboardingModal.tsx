@@ -16,13 +16,17 @@ import { PriorityProfileId } from "@/domain/priority-profiles";
 const STEPS = [
   {
     icon: "clipboard-outline" as const,
-    title: "Pega y compara",
-    body: "Copia anuncios de Idealista, Fotocasa o WhatsApp. Ajusta prioridades y Eligr te muestra un ranking claro con pros, contras y avisos.",
+    eyebrow: "DECIDE CON CRITERIO",
+    title: "Tu búsqueda, más clara",
+    body: "Añade anuncios desde Idealista, Fotocasa o WhatsApp. Eligr ordena lo importante para que puedas elegir con calma.",
+    highlights: ["Añade anuncios", "Compara lo importante", "Decide con confianza"],
   },
   {
     icon: "checkmark-done-outline" as const,
+    eyebrow: "CUANDO YA TIENES OPCIONES",
     title: "Visita y decide",
-    body: "Tras cada visita, registra impresiones en un minuto. Compara tradeoffs, revisa el ranking y marca tu elección final.",
+    body: "Tras cada visita, registra impresiones en un minuto. El ranking te explica ventajas, límites y el siguiente paso.",
+    highlights: ["Precio y entrada", "Zona y trayecto", "Tus impresiones"],
   },
 ];
 
@@ -47,6 +51,9 @@ export function OnboardingModal({ visible, step, onNext, onComplete, onSkip, onS
 
   const finishPaste = () => {
     applyProfile();
+    // A person's first real listing must never be mixed with the optional demo.
+    // The demo remains available only through its explicit action below.
+    onStartFreshSearch?.();
     onComplete();
     router.push("/rental/new");
   };
@@ -71,16 +78,30 @@ export function OnboardingModal({ visible, step, onNext, onComplete, onSkip, onS
 
         <View style={styles.content}>
           <Card variant="elevated" style={styles.stepCard} testID="onboarding-step-card">
-            <View style={styles.iconWrap}>
-              <Ionicons name={current.icon} size={28} color={colors.accentDeep} />
+            <View style={styles.heroRow}>
+              <View style={styles.iconWrap}>
+                <Ionicons name={current.icon} size={28} color={colors.accentDeep} />
+              </View>
+              <View style={styles.heroSparkles}>
+                <Ionicons name="sparkles" size={18} color={colors.warning} />
+                <Text variant="label" style={styles.heroEyebrow}>{current.eyebrow}</Text>
+              </View>
             </View>
             <Text variant="label" testID="onboarding-step-label">
-              Paso {step + 1} de {STEPS.length}
+              Bienvenida · {step + 1} de {STEPS.length}
             </Text>
             <Text variant="title" style={styles.stepTitle}>
               {current.title}
             </Text>
             <Text style={styles.stepBody}>{current.body}</Text>
+            <View style={styles.highlights}>
+              {current.highlights.map((highlight) => (
+                <View key={highlight} style={styles.highlight}>
+                  <Ionicons name="checkmark" size={14} color={colors.accentDeep} />
+                  <Text variant="caption" style={styles.highlightText}>{highlight}</Text>
+                </View>
+              ))}
+            </View>
             <View style={styles.dots}>
               {STEPS.map((_, index) => (
                 <View key={index} style={[styles.dot, index === step && styles.dotActive]} />
@@ -158,6 +179,20 @@ function createStyles(colors: ColorPalette) {
       justifyContent: "center",
       width: 56,
     },
+    heroRow: {
+      alignItems: "center",
+      flexDirection: "row",
+      gap: spacing.md,
+    },
+    heroSparkles: {
+      alignItems: "flex-start",
+      flex: 1,
+      gap: spacing.xs,
+    },
+    heroEyebrow: {
+      color: colors.accentDeep,
+      letterSpacing: 0.8,
+    },
     stepTitle: {
       maxWidth: 320,
     },
@@ -166,6 +201,22 @@ function createStyles(colors: ColorPalette) {
       fontSize: 16,
       lineHeight: 24,
       maxWidth: 340,
+    },
+    highlights: {
+      alignSelf: "stretch",
+      gap: spacing.sm,
+    },
+    highlight: {
+      alignItems: "center",
+      backgroundColor: colors.accentMuted,
+      borderRadius: radius.sm,
+      flexDirection: "row",
+      gap: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
+    },
+    highlightText: {
+      color: colors.textSecondary,
     },
     dots: {
       flexDirection: "row",

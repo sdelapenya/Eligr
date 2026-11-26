@@ -6,7 +6,7 @@ export const lightColors = {
   surfaceMuted: "#F0EDE6",
   text: "#1A2420",
   textSecondary: "#3D4A44",
-  muted: "#6B756F",
+  muted: "#5F6A64",
   border: "#D9D0C0",
   borderLight: "#E8E2D6",
   accent: "#1F7A6D",
@@ -71,10 +71,11 @@ export const radius = {
 } as const;
 
 export const typography = {
-  title: { fontSize: 26, lineHeight: 32, fontWeight: "800" as const, fontFamily: "DMSans_700Bold" },
+  // A compact scale keeps page titles expressive without turning utility screens into posters.
+  title: { fontSize: 25, lineHeight: 31, fontWeight: "700" as const, letterSpacing: -0.35, fontFamily: "DMSans_700Bold" },
   subtitle: { fontSize: 17, lineHeight: 23, fontWeight: "700" as const, fontFamily: "DMSans_700Bold" },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: "500" as const, fontFamily: "DMSans_500Medium" },
-  caption: { fontSize: 12, lineHeight: 17, fontWeight: "600" as const, fontFamily: "DMSans_500Medium" },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: "400" as const, fontFamily: "DMSans_400Regular" },
+  caption: { fontSize: 12, lineHeight: 17, fontWeight: "500" as const, fontFamily: "DMSans_500Medium" },
   label: { fontSize: 11, lineHeight: 14, fontWeight: "800" as const, letterSpacing: 0.6, fontFamily: "DMSans_700Bold" },
 } as const;
 

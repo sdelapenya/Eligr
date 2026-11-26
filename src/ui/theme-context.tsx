@@ -13,11 +13,11 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue>({
   colors: lightColors,
   isDark: false,
-  themeMode: "system",
+  themeMode: "light",
 });
 
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const themeMode = useEligrStore((state) => state.appMeta.themeMode ?? "system");
+  const themeMode = useEligrStore((state) => state.appMeta.themeMode ?? "light");
   const systemScheme = useColorScheme();
 
   const value = useMemo(() => {
